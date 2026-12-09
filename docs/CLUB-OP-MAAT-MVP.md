@@ -79,3 +79,25 @@ Een fictieve club kan met de bestaande OKKIE.-app zelfstandig clubtrainingen en 
 - Geen uitgebreide nieuwe testsuites: alleen gerichte tests voor wijzigingen en bestaande CI.
 
 Verwijzingen: issue #32 en `cloud/CLUB.md`. Dit document is de scope voor de implementatie, niet het bewijs dat de functie al werkt.
+
+## Feitelijk gebouwd op branch `product/club-op-maat-mvp` (9 december 2026)
+
+Dit is **broncode + PR**, nog **niet uitgerold** naar staging of productie.
+
+- D1-migratie `0013_club_branding.sql`: optionele, per-club thema-instellingen en door operator te activeren licentiedatum. Bestaande clubs/leden/trainingen ongemoeid.
+- API `cloud/src/club-branding.js`: `GET/PATCH /v1/clubs/:id/branding`; de bestaande actieve-lid-authenticatie en clubisolatie blijven gelden, wijzigen alleen voor admin en bij actief premiumrecht. De club-GET-response bevat `club.branding`.
+- Staging heeft uitsluitend daar `BRANDING_ENV = "staging"` en `CLUB_BRANDING_DEMO = "true"`. Productie heeft deze vlaggen niet. De licentiedatum is **niet** via de club-API te wijzigen.
+- `club/branding.js` + `club/branding.css`: scoped thema in de clubinterface, geen algemene OKKIE.-kleuren wijzigen.
+- `club/club.js`: eenvoudige kleurkeuze, preview en opslaan voor clubbeheerder; QR-poster krijgt dezelfde kleuren via de bestaande hash-link.
+- `club/maatwerk-demo.html`: interactieve fictieve club met kleur-/logovoorbeeld en nepstatistieken, noindex; geen echte accounts, geen database, geen betaling. Op staging toegankelijk als `/club/maatwerk-demo.html` **na** staging-webappdeploy.
+- Tests: `cloud/tests/branding.test.js`, `tests/unit/club-branding.test.js`. De GitHub-CI bepaalt of deze slagen.
+
+### Uitrollen naar testomgeving (niet uitgevoerd door dit document)
+
+1. Maak altijd eerst een staging D1-back-up; noteer huidig Worker-versienummer. **Gebruik niet `--env production`.**
+2. `cd cloud && npm run migrate:staging` en daarna `npm run deploy:staging`.
+3. Vanaf projectroot: `OKKIE_APP_STAGE=test node tools/build-app-site.mjs`, daarna `npx wrangler deploy --config tools/staging-app/wrangler.toml`.
+4. Test via `https://okkie-app-staging.zaalverhuur-sion.workers.dev/club/maatwerk-demo.html` (fictieve preview). Maak daarnaast in staging een fictieve club via de bestaande clubaanmaakflow, wijzig de kleuren onder Beheer en controleer QR-poster, leden en ranglijsten.
+5. Bij blokkade door ontbrekende Cloudflare-credentials: geen productie als alternatief gebruiken; melden dat staging-deploy niet is uitgevoerd.
+
+**Let op:** echte betaalactivering, seizoensbeheer, orderflow en commerciële CTA zijn **nog niet** gebouwd. Geen betaling aannemen totdat dat wel zo is.
