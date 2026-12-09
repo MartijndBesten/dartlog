@@ -14,9 +14,9 @@ export function posterHtml({ code, club, direct, label }) {
   q.addData(INVITE_PAGE + '#club=' + code);
   q.make();
   const qr = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true, alt: `QR-code: speel mee voor ${club}` });
-  return `<header class="band"><img src="../icons/logo.svg" alt="OKKIE." class="logo"><span>OKKIE. CLUB</span></header>
+  return `<header class="band"><span>${esc(club)}</span><small>CLUBTRAININGEN</small></header>
     <section class="body">
-      <p class="kicker">Speel mee voor</p>
+      <p class="kicker">Jouw club. Jouw dartprestaties.</p>
       <h2 class="club" data-testid="poster-club">${esc(club)}</h2>
       ${label ? `<p class="label">${esc(label)}</p>` : ''}
       <div class="qr" data-testid="poster-qr">${qr}</div>
@@ -29,7 +29,7 @@ export function posterHtml({ code, club, direct, label }) {
       <p class="new">Nog geen OKKIE.? Scan en doe mee. <span>Gratis, zonder reclame, zonder account.</span></p>
       <p class="manual">Lukt scannen niet? Open <b>app.okkiedarts.nl/club</b> en vul de code in:<br><span class="code" data-testid="poster-code">${esc(groupCode(code))}</span></p>
     </section>
-    <footer class="foot">Alleen leden van de club zien de clubranglijst · voor spelers van 16 jaar en ouder · okkiedarts.nl</footer>`;
+    <footer class="foot">Alleen leden van de club zien de ranglijst · 16+ · aangedreven door OKKIE. · okkiedarts.nl</footer>`;
 }
 
 export function readPosterHash(hash) {
@@ -37,13 +37,21 @@ export function readPosterHash(hash) {
   const code = (p.get('code') || '').toUpperCase().replace(/[\s-]/g, '');
   const club = (p.get('club') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   if (!CODE.test(code) || club.length < 2) return null;
-  return { code, club, direct: p.get('direct') === '1', label: (p.get('label') || '').trim().slice(0, 30) };
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  const primary = p.get('primary'), accent = p.get('accent');
+  return { code, club, direct: p.get('direct') === '1', label: (p.get('label') || '').trim().slice(0, 30),
+    ...(HEX.test(primary || '') && HEX.test(accent || '') ? { primary: primary.toUpperCase(), accent: accent.toUpperCase() } : {}) };
 }
 
 if (typeof document !== 'undefined') {
   const sheet = document.getElementById('sheet');
   const info = readPosterHash(location.hash);
   if (info) {
+    if (info.primary && info.accent) {
+      sheet.classList.add('club-themed');
+      sheet.style.setProperty('--club-primary', info.primary);
+      sheet.style.setProperty('--club-accent', info.accent);
+    }
     sheet.innerHTML = posterHtml(info);
     document.title = `Clubposter ${info.club} — OKKIE. Club`;
   } else document.getElementById('print').disabled = true;
