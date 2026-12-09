@@ -15,6 +15,13 @@ import { applyClubBranding, posterColors, themeFields } from './branding.js';
 await prepare();   // iPhone-app: duurzame kopie (op het web: niets)
 
 const $ = s => document.querySelector(s);
+const originalWordmark = $('.topbar .wordmark')?.innerHTML || '';
+function clubWordmark(branding, clubName) {
+  const mark = $('.topbar .wordmark'); if (!mark) return;
+  if (!branding?.enabled) { mark.innerHTML = originalWordmark; mark.setAttribute('aria-label','OKKIE., terug naar de app'); return; }
+  mark.textContent = clubName;
+  mark.setAttribute('aria-label',`${clubName}, terug naar de OKKIE.-app`);
+}
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = (x, d = 2) => x == null ? '–' : Number(x).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d });
 const PREFS = 'okkie.club.v1';
@@ -482,6 +489,7 @@ async function adminHtml() {
 async function renderClub() {
   const c = state.club.club;
   applyClubBranding(c.branding);
+  clubWordmark(c.branding, c.name);
   // Eigen clubtrainingen staan voorop. Het tabblad Weekoefening is er alleen als de club er een heeft ingesteld.
   const tabs = [['exercises', 'Trainingen'], ...(state.club.thisWeek?.challenge || state.tab === 'week' ? [['week', 'Weekoefening']] : []), ['form', 'Vorm'], ['feed', 'Feed'], ...(c.role !== 'member' ? [['team', 'Team']] : []), ['members', 'Leden'], ...(c.role === 'admin' ? [['admin', `Beheer${c.pending ? ` (${c.pending})` : ''}`]] : [])];
   if (!tabs.some(([k]) => k === state.tab)) state.tab = 'exercises';
@@ -495,6 +503,7 @@ async function renderClub() {
 async function home() {
   state.club = null;
   applyClubBranding(null);
+  clubWordmark(null);
   if (!acct()?.token) { state.clubs = []; return startView(); }
   try {
     state.clubs = (await api('/v1/clubs')).clubs;
