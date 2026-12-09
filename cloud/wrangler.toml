@@ -35,6 +35,9 @@ GROUPS_ENABLED = "false"
 DARTERS_ENABLED = "true"
 # OKKIE. Club (cloud/CLUB.md): op staging aan om te testen; aanmaken alleen met een proefclubcode (secret CLUB_PILOT_CODES).
 CLUBS_ENABLED = "true"
+# Alleen staging: huisstijl-demo zonder betaallicentie, nooit ook in production zetten.
+BRANDING_ENV = "staging"
+CLUB_BRANDING_DEMO = "true"
 EMPTY_ACCOUNT_DAYS = "30"
 INACTIVE_DAYS = "730"
 
