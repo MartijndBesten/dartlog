@@ -35,3 +35,6 @@
 .club-theme-preview strong { font-size:19px; }
 .club-theme-preview small { color:#eef0f4; }
 .club-theme-preview .sample-action { border-radius:9px;display:inline-block;width:max-content;background:var(--club-accent,#cafa50);color:#13200c;padding:8px 13px;font-size:13px;font-weight:800; }
+
+/* In een premium clubomgeving staat de verenigingsnaam voorop; OKKIE. blijft als technische afzender in de footer. */
+:root[data-club-brand="on"] .topbar .wordmark { font-size:clamp(18px,3vw,26px);font-weight:850;letter-spacing:-.03em;max-width:62%;overflow-wrap:anywhere;line-height:1.15; }
