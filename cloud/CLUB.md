@@ -205,3 +205,14 @@ Doel: club aanmaken → QR-poster bij het dartbord → leden scannen → hun sco
   gelijk), bookmark `00000116-00000000-00005117-532360620414f194af837586cdb5ff44`, migratie 0011, Worker `ac052b34`.
   Terug: `wrangler rollback 2c08abdf-966a-4486-8b0f-3209fd1a58a7 --env production`; data terug (alleen in nood):
   `wrangler d1 time-travel restore okkie-community --bookmark=<bookmark> --env production`. Aantallen en live test: HANDOFF.md.
+
+## Aanvullende ontwikkelbranch: Club op maat (9 december 2026)
+
+De afzonderlijke, nog **niet uitgerolde** branch `product/club-op-maat-mvp` voegt uitsluitend op staging een optionele betaalde clubhuisstijl toe. Het bestaande gratis Club blijft werken. Zie `docs/CLUB-OP-MAAT-MVP.md` en issue #32.
+
+- Nieuwe additieve migratie: `migrations/0013_club_branding.sql`.
+- Nieuwe API: alleen voor actieve clubleden leesbaar, alleen voor beheerder bewerkbaar; premiumrecht server-side.
+- Staging mag demo's zonder licentie tonen; productie is zonder operator-activatie uitgeschakeld.
+- Interactieve fictieve demo in `club/maatwerk-demo.html`, pas online na staging-deploy.
+- **Niet als gratis clubuitbreiding op `main` mergen zonder migratie, testen en expliciete uitrolafspraak.**
+

@@ -11,6 +11,7 @@
 //   clubs als beheerder, nieuwe clubs per dag voor heel OKKIE., openstaande aanmeldingen per speler, plus IP-limiet).
 import { weekKey } from './groups.js';
 import { handleClubExtras, autoExerciseResults } from './club-extras.js';
+import { getClubBranding, handleClubBranding } from './club-branding.js';
 
 export const CLUB_LIMITS = {
   clubsPerMember: 5,
@@ -362,6 +363,9 @@ export async function handleClubs(request, env, path, h, cors) {
   // Clublogo en eigen clubtrainingen (club-extras.js), pas na de lidmaatschapscontrole hierboven.
   const extra = await handleClubExtras(request, env, rest, { me, member, clubId, now, h, cors });
   if (extra) return extra;
+  // Clubhuisstijl: deze routes bestaan uitsluitend voor actieve leden; alleen beheerders mogen wijzigen.
+  const brand = await handleClubBranding(request, env, rest, { me, member, clubId, h, cors });
+  if (brand) return brand;
 
   if (rest === '' && method === 'GET') {
     const teams = (await env.DB.prepare(
@@ -369,7 +373,7 @@ export async function handleClubs(request, env, path, h, cors) {
     ).bind(clubId).all()).results || [];
     const pending = isAdmin ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM club_members WHERE club_id = ? AND status = 'pending'").bind(clubId).first()).n : undefined;
     const logo = await env.DB.prepare('SELECT updated_at AS at FROM club_logos WHERE club_id = ?').bind(clubId).first();
-    return h.json({ club: { id: clubId, name: me.name, role: me.role, teamId: me.teamId, maxMembers: me.maxMembers, logo: logo ? logo.at : null, ...(isAdmin ? { inviteCode: me.inviteCode, pending, codes: await clubCodes(env, clubId, me.inviteCode) } : {}) },
+    return h.json({ club: { id: clubId, name: me.name, role: me.role, teamId: me.teamId, maxMembers: me.maxMembers, logo: logo ? logo.at : null, branding: await getClubBranding(env, clubId), ...(isAdmin ? { inviteCode: me.inviteCode, pending, codes: await clubCodes(env, clubId, me.inviteCode) } : {}) },
       members: await clubMembers(env, clubId, member.id), teams, thisWeek: await challengeView(env, clubId, clubWeek(now), member.id, now) }, 200, cors);
   }
   if (rest === '' && method === 'PATCH') {

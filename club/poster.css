@@ -49,3 +49,8 @@ body { margin: 0; background: #0b1a12; color: #f3eedf; font-family: 'DM Sans', s
   .band { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .steps li::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Eigen clubposter: QR blijft zwart-op-wit voor betrouwbare scanbaarheid. */
+.sheet.club-themed { --ink:var(--club-primary);--green:var(--club-primary);--lime:var(--club-accent); }
+.band small { font-size:2cqw;letter-spacing:.25cqw;font-weight:800;opacity:.92;color:white; }
+.band span { max-width:76%; overflow-wrap:anywhere;letter-spacing:0;font-size:3.2cqw;line-height:1.1; }

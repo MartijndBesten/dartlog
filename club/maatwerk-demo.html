@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#07120d">
+  <title>Demo · OKKIE. Club op maat</title>
+  <link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../ontdek/site.css">
+  <link rel="stylesheet" href="../vrienden/vrienden.css">
+  <link rel="stylesheet" href="./club.css">
+  <link rel="stylesheet" href="./branding.css">
+  <link rel="stylesheet" href="./maatwerk-demo.css">
+</head>
+<body>
+  <header class="topbar"><a class="wordmark" href="../" aria-label="Terug naar de app"><span id="demo-top-name">Dartclub De Bulls</span></a><span class="tag">FICTIEVE DEMO · GEEN ECHTE LEDEN</span></header>
+  <main class="vr-wrap" id="inhoud">
+    <div class="demo-intro">
+      <div class="eyebrow">OKKIE. Club op maat</div>
+      <h1>Jouw vereniging. <em>Jouw stijl.</em></h1>
+      <p>Bekijk hoe een bestaande clubomgeving er met een eigen huisstijl uitziet. Alle namen en scores hieronder zijn fictief. Er worden geen gegevens opgeslagen of verstuurd.</p>
+    </div>
+    <div class="demo-layout">
+      <section class="demo-preview" aria-label="Voorbeeld clubomgeving">
+        <header class="g-head club-head"><div class="demo-logo" id="logo-box" aria-hidden="true">DB</div><div><span class="club-identity">CLUBOMGEVING</span><h2 id="club-name">Dartclub De Bulls</h2><p>18 leden · darttrainingen en ranglijsten</p></div></header>
+        <div class="tabs" role="tablist" aria-label="Voorbeeldschermen"><button type="button" class="selected" data-view="trainingen" aria-selected="true">Trainingen</button><button type="button" data-view="ranglijst" aria-selected="false">Ranglijst</button><button type="button" data-view="leden" aria-selected="false">Leden</button></div>
+        <section id="demo-panel" aria-live="polite">
+          <div class="card"><div class="eyebrow">CLUBTRAINING</div><h3>De 60-pijlenuitdaging</h3><p>Doe mee met de wekelijkse oefening, ook als je thuis dart.</p><div class="demo-meta"><span>60 pijlen</span><span>Tot zondag 22:00</span></div><button class="btn primary" type="button" disabled>Gooi de clubtraining</button><p class="help">Dit is een voorbeeld. In de echte clubapp start deze knop de training.</p></div>
+          <div class="card demo-score"><strong>Clubranglijst</strong><div><span>1 · Iris</span><b>52,40</b></div><div><span>2 · Stefan</span><b>47,20</b></div><div><span>3 · Noor</span><b>43,10</b></div></div>
+        </section>
+        <p class="demo-footnote">Techniek door OKKIE. · gegevens alleen voor bevoegde clubleden</p>
+      </section>
+      <aside class="card demo-editor">
+        <h2>Probeer de clubstijl</h2>
+        <p>Wijzig de kleuren en zie direct het verschil. In de echte club kan de beheerder deze instellingen opslaan.</p>
+        <label class="field">Clubnaam (alleen in deze demo)<input id="demo-name" maxlength="40" value="Dartclub De Bulls"></label>
+        <label class="field">Clublogo (alleen voorbeeld)<input id="demo-logo" type="file" accept="image/png,image/jpeg"></label>
+        <div class="club-theme-fields">
+          <label class="field">Hoofdkleur<input id="demo-primary" type="color" value="#16374b"></label>
+          <label class="field">Accentkleur<input id="demo-accent" type="color" value="#cafa50"></label>
+          <label class="field">Weergave<select id="demo-mode"><option value="system">Automatisch</option><option value="dark">Donker</option><option value="light">Licht</option></select></label>
+        </div>
+        <p class="help">Een lichte accentkleur en donkere hoofdkleur houden tekst en knoppen goed leesbaar.</p>
+        <h3>Snelle combinaties</h3>
+        <div class="demo-presets"><button type="button" data-primary="#173D33" data-accent="#C7FA4C">Bosgroen</button><button type="button" data-primary="#18375C" data-accent="#FFD46A">Nachtblauw</button><button type="button" data-primary="#552641" data-accent="#FFE27D">Bordeaux</button></div>
+        <button id="demo-reset" type="button" class="btn outline">Herstel voorbeeld</button>
+        <div class="demo-note"><b>Wat krijgt de vereniging?</b><p>Eigen uitstraling, clubtrainingen, besloten ranglijsten en een QR-poster bij het dartbord. Allemaal op één gedeeld OKKIE.-platform.</p><p><strong>Richtprijs:</strong> € 149 per seizoen + € 99 inrichting (excl. btw). Nog niet te bestellen.</p></div>
+      </aside>
+    </div>
+  </main>
+  <footer><div class="footer-inside"><strong>OKKIE.</strong><span>Voorbeeld van een clubomgeving op maat.</span><a href="https://denckh.nl" class="maker">Ontwikkeld door Denckh.</a></div></footer>
+  <script type="module" src="./maatwerk-demo.js"></script>
+</body></html>
