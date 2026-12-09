@@ -23,7 +23,7 @@ test('poster uit clubkleuren; geen scriptinjectie in hash of poster',()=>{
  assert.equal(details.primary,'#173D33');
  assert.equal(details.accent,'#C7FA4C');
  assert.ok(posterHtml(details).includes('Dartclub De Bulls'));
- assert.equal(readPosterHash('#code=K7M2Q9RT&club=X&primary=red').primary,undefined);
+ assert.equal(readPosterHash('#code=K7M2Q9RT&club=Club%20X&primary=red').primary,undefined);
 });
 test('publieke demo toont alleen fictieve inhoud en vraagt geen backendcredentials',()=>{
  const html=readFileSync(new URL('../../club/maatwerk-demo.html',import.meta.url),'utf8');
