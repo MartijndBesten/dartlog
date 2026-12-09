@@ -1,0 +1,37 @@
+/* Alleen op de clubpagina; bij het verlaten verwijdert applyClubBranding de variabelen. */
+:root[data-club-brand="on"] {
+  --bg: color-mix(in srgb, var(--club-primary) 38%, #07120d);
+  --surface: color-mix(in srgb, var(--club-primary) 50%, #10241a);
+  --line: color-mix(in srgb, var(--club-primary) 45%, #7a9c92);
+}
+:root[data-club-brand="on"][data-club-mode="light"] {
+  --bg:#f4f6f7; --surface:#fff; --text:#192733; --muted:#41515d; --line:#b7c5c6;
+  --green:var(--club-primary);
+}
+@media (prefers-color-scheme:light) {
+  :root[data-club-brand="on"][data-club-mode="system"] {
+    --bg:#f4f6f7; --surface:#fff; --text:#192733; --muted:#41515d; --line:#b7c5c6;
+    --green:var(--club-primary);
+  }
+}
+/* Kop/tegels herkennen als de vereniging; geen wijzigingen aan algemene OKKIE.-navigatie. */
+:root[data-club-brand="on"] .club-head {
+  background:var(--club-primary); color:#fff; border:1px solid var(--line); border-radius:20px;
+  padding:clamp(16px,4vw,25px);
+}
+:root[data-club-brand="on"] .club-head p { color:#e7edf3; }
+:root[data-club-brand="on"] .club-head h2 { color:#fff; }
+:root[data-club-brand="on"] .club-head .club-logo { border:2px solid #fff8; }
+:root[data-club-brand="on"] .club-identity { font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
+:root[data-club-brand="on"] .btn.primary,
+:root[data-club-brand="on"] .tabs button[aria-selected="true"] { background:var(--club-accent);color:#13200c;border-color:var(--club-accent); }
+:root[data-club-brand="on"] .card .eyebrow,
+:root[data-club-brand="on"] .board .place { color:var(--green); }
+/* Bestuur: rustige, herkenbare bewerkopties; pas na het opslaan server-side geactiveerd. */
+.club-theme-fields { display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-items:end; }
+.club-theme-fields .field { margin:0; }
+.club-theme-fields input[type="color"] { padding:5px;height:53px;cursor:pointer; }
+.club-theme-preview { background:var(--club-primary,#16374b);color:white;border-radius:16px;padding:17px;margin:12px 0;display:grid;gap:6px; }
+.club-theme-preview strong { font-size:19px; }
+.club-theme-preview small { color:#eef0f4; }
+.club-theme-preview .sample-action { border-radius:9px;display:inline-block;width:max-content;background:var(--club-accent,#cafa50);color:#13200c;padding:8px 13px;font-size:13px;font-weight:800; }
