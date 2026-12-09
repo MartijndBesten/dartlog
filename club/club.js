@@ -10,6 +10,7 @@ import { isStandalone } from '../js/install.js';
 import { setClubAuto, clubAutoFor, dropClubAuto, autoShareClubs } from '../js/club-auto.js';
 import { createStore, newPlayer, cleanName } from '../js/store.js';
 import qrcode from '../js/vendor/qrcode.mjs';
+import { applyClubBranding, posterColors, themeFields } from './branding.js';
 
 await prepare();   // iPhone-app: duurzame kopie (op het web: niets)
 
@@ -41,7 +42,7 @@ function startChoice(exercises, challenge) {
 }
 // Posterpagina (A4/A5) om te printen of als pdf te bewaren. In de iPhone-app opent hij in Safari (printen en pdf).
 const posterUrl = (code, club, direct, label = '') => (isNative() ? publicUrl('club/poster.html') : new URL('./poster.html', location.href).href) +
-  '#' + new URLSearchParams({ code, club, ...(direct ? { direct: '1' } : {}), ...(label ? { label } : {}) }).toString();
+  '#' + new URLSearchParams({ code, club, ...(direct ? { direct: '1' } : {}), ...(label ? { label } : {}), ...posterColors(state.club?.club?.branding) }).toString();
 
 function localData() {
   try { const d = JSON.parse(localStorage.getItem('oche.data') || 'null'); return d && Array.isArray(d.players) ? d : null; } catch { return null; }
@@ -447,6 +448,15 @@ async function adminHtml() {
   const next = await api(`/v1/clubs/${id}/challenge?week=next`);
   const kinds = Object.entries(CLUB_KIND_LABELS).filter(([k]) => k !== 'free');
   const logo = await loadLogo(id, c.logo);
+  const brand = themeFields(c.branding);
+  const themeHtml = !c.branding?.enabled ? '' : `<section class="card" data-testid="club-branding"><h3>Eigen clubhuisstijl ${c.branding.demo ? '<small class="tag">Proefversie</small>' : ''}</h3>
+      <p class="help">Pas de kleuren van jouw vereniging aan. Alleen deze club verandert. Kies een donkere hoofdkleur en een lichte accentkleur, zodat alles goed leesbaar blijft.</p>
+      <form id="branding"><div class="club-theme-fields">
+        <label class="field">Hoofdkleur<input type="color" name="primaryColor" value="${esc(brand.primaryColor)}" required></label>
+        <label class="field">Accentkleur<input type="color" name="accentColor" value="${esc(brand.accentColor)}" required></label>
+        <label class="field">Weergave<select name="mode"><option value="system"${brand.mode === 'system' ? ' selected' : ''}>Automatisch</option><option value="dark"${brand.mode === 'dark' ? ' selected' : ''}>Donker</option><option value="light"${brand.mode === 'light' ? ' selected' : ''}>Licht</option></select></label>
+      </div><div class="club-theme-preview"><small>VOORBEELD VAN JOUW CLUB</small><strong>${esc(c.name)}</strong><span class="sample-action">Gooi de clubtraining</span></div>
+      <button class="btn primary" type="submit">Clubkleuren opslaan</button></form></section>`;
   const reqHtml = `<section class="card"><h3>Aanmeldingen (${reqs.length})</h3>${reqs.length ? `<ol class="board">${reqs.map(r => `<li><span class="who"><b>${esc(r.nickname)}</b><small>aangevraagd ${esc(r.requestedAt)}</small></span><span></span>
       <span><button class="btn primary" type="button" data-approve="${esc(r.handle)}">Toelaten</button> <button class="btn outline" type="button" data-reject="${esc(r.handle)}">Afwijzen</button></span></li>`).join('')}</ol>` : `<p class="help">Geen nieuwe aanmeldingen. ${boardCodes().some(x => !x.direct) ? 'Wie de QR-code bij het bord scant, verschijnt hier.' : 'Je bordcode laat nieuwe spelers direct toe, dus hier komt niemand meer langs.'}</p>`}</section>`;
   return `${reqs.length ? reqHtml + invitesHtml() : invitesHtml() + reqHtml}
@@ -462,6 +472,7 @@ async function adminHtml() {
         <div><label class="btn outline file-btn">Logo kiezen<input type="file" id="logo-file" accept="image/jpeg,image/png" hidden></label>
         ${logo ? '<button class="btn outline" type="button" data-dellogo>Logo verwijderen</button>' : ''}
         <p class="help">JPG of PNG, hoogstens 1 MB. OKKIE. maakt het vierkant en klein (256 × 256). Alleen leden van de club zien het logo; zonder logo tonen we de initialen.</p></div></div></section>
+    ${themeHtml}
     <section class="card"><h3>Teams</h3>${state.club.teams.length ? `<ol class="board">${state.club.teams.map(t => `<li><span class="who"><b>${esc(t.name)}</b><small>captain: ${esc(state.club.members.find(m => m.handle === t.captain)?.nickname || 'nog geen')}</small></span><span></span>
       <span><select data-captain="${esc(t.id)}" aria-label="Captain van ${esc(t.name)}"><option value="">Geen captain</option>${state.club.members.map(m => `<option value="${esc(m.handle)}"${t.captain === m.handle ? ' selected' : ''}>${esc(m.nickname)}</option>`).join('')}</select>
       <button class="btn danger" type="button" data-delteam="${esc(t.id)}">Verwijderen</button></span></li>`).join('')}</ol>` : '<p class="help">Nog geen teams.</p>'}
@@ -470,11 +481,12 @@ async function adminHtml() {
 }
 async function renderClub() {
   const c = state.club.club;
+  applyClubBranding(c.branding);
   // Eigen clubtrainingen staan voorop. Het tabblad Weekoefening is er alleen als de club er een heeft ingesteld.
   const tabs = [['exercises', 'Trainingen'], ...(state.club.thisWeek?.challenge || state.tab === 'week' ? [['week', 'Weekoefening']] : []), ['form', 'Vorm'], ['feed', 'Feed'], ...(c.role !== 'member' ? [['team', 'Team']] : []), ['members', 'Leden'], ...(c.role === 'admin' ? [['admin', `Beheer${c.pending ? ` (${c.pending})` : ''}`]] : [])];
   if (!tabs.some(([k]) => k === state.tab)) state.tab = 'exercises';
   $('#vr').innerHTML = `<p><button class="back btn outline" type="button" data-home>← Mijn clubs</button></p>
-    <header class="g-head club-head"><span id="club-logo">${defaultLogo(c.name)}</span><span><h2>${esc(c.name)}</h2><p class="muted small">${leden(state.club.members.length)} · jij bent ${ROLE[c.role]}</p></span></header>
+    <header class="g-head club-head"><span id="club-logo">${defaultLogo(c.name)}</span><span>${c.branding?.enabled ? `<span class="club-identity">${c.branding.demo ? 'Demo · ' : ''}Jouw clubomgeving</span>` : ''}<h2>${esc(c.name)}</h2><p class="muted small">${leden(state.club.members.length)} · jij bent ${ROLE[c.role]}</p></span></header>
     <div class="tabs" role="tablist" aria-label="Onderdelen">${tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${state.tab === k}">${t}</button>`).join('')}</div>
     <div role="tabpanel" id="panel"><p class="muted">Laden…</p></div>`;
   loadLogo(state.club.id, c.logo).then(url => { if (url && $('#club-logo')) $('#club-logo').innerHTML = `<img class="club-logo" src="${esc(url)}" alt="Logo van ${esc(c.name)}">`; });
@@ -482,6 +494,7 @@ async function renderClub() {
 }
 async function home() {
   state.club = null;
+  applyClubBranding(null);
   if (!acct()?.token) { state.clubs = []; return startView(); }
   try {
     state.clubs = (await api('/v1/clubs')).clubs;
@@ -545,6 +558,11 @@ document.addEventListener('click', e => {
     if (!confirm('Club opheffen? Alles van deze club wordt gewist, voor alle leden.')) return;
     busy(b, async () => { await api(`/v1/clubs/${id}`, 'DELETE'); dropClubAuto(state.playerId, id); status('Club opgeheven.'); await home(); });
   }
+});
+document.addEventListener('input', e => {
+  if (e.target.form?.id !== 'branding') return;
+  const f = e.target.form;
+  applyClubBranding({ enabled: true, primaryColor: f.elements.primaryColor.value, accentColor: f.elements.accentColor.value, mode: f.elements.mode.value });
 });
 document.addEventListener('change', e => {
   const t = e.target, id = state.club?.id;
@@ -628,6 +646,7 @@ document.addEventListener('submit', e => {
     status('Weekoefening opgeslagen.'); await openClub(id);
   });
   else if (f.id === 'profile') busy(btn, async () => { await api(`/v1/clubs/${id}`, 'PATCH', { name: f.elements.name.value }); status('Clubnaam opgeslagen.'); await openClub(id); });
+  else if (f.id === 'branding') busy(btn, async () => { await api(`/v1/clubs/${id}/branding`, 'PATCH', { primaryColor: f.elements.primaryColor.value, accentColor: f.elements.accentColor.value, mode: f.elements.mode.value }); status('Clubkleuren opgeslagen.'); await openClub(id); });
   else if (f.id === 'exercise') busy(btn, async () => {
     const el = f.elements, kind = el.kind.value;
     const body = { name: el.name.value, description: el.description.value, kind, startsOn: el.startsOn.value, endsOn: el.endsOn.value, teamId: el.teamId.value || null };
