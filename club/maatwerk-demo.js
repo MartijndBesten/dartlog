@@ -11,7 +11,7 @@ const screens = {
 function initials(v){return (v.trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()||'').join('') || 'DC');}
 function update() {
  const n=name.value.trim()||'Dartclub De Bulls';
- $('#club-name').textContent=n; if(!$('#logo-box img'))$('#logo-box').textContent=initials(n);
+ $('#club-name').textContent=n; $('#demo-top-name').textContent=n; if(!$('#logo-box img'))$('#logo-box').textContent=initials(n);
  applyClubBranding({enabled:true,primaryColor:primary.value.toUpperCase(),accentColor:accent.value.toUpperCase(),mode:mode.value});
 }
 $all('input:not([type=file]),select').forEach(x=>x.addEventListener('input',update));
