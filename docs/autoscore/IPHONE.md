@@ -4,7 +4,57 @@ Stand: 20 december 2026. Doel (eigenaar): darten vanaf de iPhone met de LSC-came
 zonder laptop die steeds aan moet staan. Hieronder: wat er nu in de weg zit, de onderzochte routes en het advies.
 **Bewezen** = met bron of eigen test vastgesteld; **aanname** = nog te controleren op een echt toestel.
 
-## Waarom het nu niet kan
+## Gebouwd: route A (20 december 2026)
+Status: **gebouwd en gesimuleerd getest**, nog niet op een echte iPhone met de echte camera.
+
+| Onderdeel | Bestand |
+|---|---|
+| Native plugin `OkkieCamera` (RTSP-client + server op 127.0.0.1 + camera zoeken) | `ios/App/App/OkkieCamera.swift` |
+| Registratie in de app | `OKKIEBridgeViewController.capacitorDidLoad()` in `SceneDelegate.swift` |
+| Toestemmingen | `Info.plist`: `NSLocalNetworkUsageDescription`, ATS `NSAllowsLocalNetworking` (geen vrijbrief voor internet) |
+| JavaScript-bron `app` | `js/autoscore/app-camera.js` → `bridge-client.js` (ongewijzigd protocol) → `session.js` |
+| Instellen in de app | `autoscore.html` → bron "IP-camera (rechtstreeks)", adres of **Zoek camera** |
+| Zichtbaar maken | Meer → vijf keer op "Versie" tikken: alleen het schuifje verschijnt, AutoScore blijft uit |
+| Zelftest in de simulator | `tools/ios/camera-selftest.sh` (alleen Debug-build, startargument `-OKKIECameraSelftest`) |
+
+Werking, kort:
+- **Lokaal:** de telefoon verbindt zelf met de camera (RTSP over TCP). Geen laptop, kastje of cloud. Beelden gaan
+  niet over de Capacitor-bridge en worden nergens bewaard.
+- **Veilig:** alleen adressen in het thuisnetwerk (10/8, 172.16/12, 192.168/16). De server luistert alleen op
+  127.0.0.1, vraagt per start een willekeurige code en staat alleen `capacitor://localhost` toe. 127.0.0.1 als
+  camera mag alleen in een Debug-build (zelftest). `tools/ios/check-release.sh` controleert dat de zelftest niet in
+  Release zit.
+- **Zuinig:**
+  - er loopt alleen een camerastroom zolang AutoScore kijkt;
+  - naar de achtergrond gaan alle stromen dicht en stopt de server;
+  - loopt de webview achter (meer dan 2 MB), dan worden beelden overgeslagen tot het volgende sleutelbeeld;
+  - de herkenning tekent en leest alleen het bordgebied uit, niet het hele 2K-beeld.
+- **Herstel:**
+  - de client verbindt zelf opnieuw (1, 2, 4… tot 10 s);
+  - terug uit de achtergrond luistert de server weer op dezelfde poort, of op een nieuwe: de client vraagt het
+    adres opnieuw op (`refresh`);
+  - lukt de start niet, dan probeert het speelscherm het zelf opnieuw (3–30 s).
+- **Camera's zonder SPS/PPS in de stroom:** die worden uit de SDP (`sprop-parameter-sets`) vóór elk sleutelbeeld
+  gezet, in de app én in de brug.
+- **Vereist:** iOS 16.4 of nieuwer (WebCodecs). Op oudere iOS toont de instelpagina de bron niet. De rest van de app
+  blijft vanaf iOS 15 werken.
+
+Getest (alles **gesimuleerd**, met een nep-camera en een gerenderde video; zie `TESTRESULTATEN.md` D3):
+- In Chromium (telefoonformaat), met de brug als stand-in voor de Swift-server:
+  - instelpagina, zoeken, starten;
+  - de hele keten tot herkende pijlen;
+  - camera 6 s weg en vanzelf terug.
+- In de iOS-simulator (CI, run 50693516376): de echte plugin in de echte app, alle controles groen op een iPhone 17
+  Pro (iOS 26.5) en een iPhone SE 2e generatie (iOS 26.2): 9–10 bps, eerste 6/6 pijlen goed, herstel na 7 s
+  camera-uitval, app ±230–250 MB en ±4 % cpu, webproces ±185–225 MB en ±9 % (indicatie).
+- iOS 16.4–18 niet getest: de runner heeft geen oudere iOS dan 26.2.
+
+Nog niet bewezen, en alleen op een echte iPhone vast te stellen:
+- de toestemmingsvraag *Lokaal netwerk*;
+- warmte en accu bij 2K;
+- het gedrag van de echte camera (slaap, aantal kijkers).
+
+## Waarom het eerst niet kon (onderzoek)
 - De browser kan geen RTSP afspelen. Daarom is er de camerabrug op een computer die de H.264-beelden doorgeeft. De
   browser decodeert ze met WebCodecs.
 - WebCodecs werkt alleen in een beveiligde context (https of localhost). Een https-pagina (app.okkiedarts.nl) mag
@@ -96,12 +146,11 @@ merken). Voor de LSC-camera tijdens het darten: vaste USB-stroom (VRAGEN V4). De
 uitval vanzelf opnieuw.
 
 ## Volgorde
-1. Praktijkproef met de laptop als brug (`PRAKTIJKPROEF.md`). Dat levert de echte beelden en de herkenning
-   verbetert eerst.
-2. Daarnaast, zonder de proef te hinderen: de plugin `OkkieCamera` bouwen en in de simulator testen met de
-   nep-camera (route A).
-3. Een echte iPhone in hetzelfde netwerk als de camera: één keer testen door de eigenaar, pas als 1 en 2 goed zijn.
-4. Publiceren (TestFlight/App Store) alleen op uitdrukkelijke opdracht.
+1. ~~Plugin `OkkieCamera` bouwen en in de simulator testen met de nep-camera (route A).~~ Gedaan op 20 december 2026.
+2. Interne TestFlight-build (alleen het eigen team, niet openbaar), op opdracht van de eigenaar van 20 december 2026.
+3. Praktijkproef met 100 echte pijlen (`PRAKTIJKPROEF.md`), vanaf de iPhone-app of de laptop als brug. Dit levert
+   de echte beelden; pas daarna wordt de herkenning verbeterd.
+4. Beugelontwerp na de proef. Openbaar publiceren (App Store) alleen op uitdrukkelijke opdracht.
 
 ## Bronnen
 - Safari 16.4 release notes (WebCodecs video): https://developer.apple.com/documentation/safari-release-notes/safari-16_4-release-notes

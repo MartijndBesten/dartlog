@@ -1,45 +1,59 @@
 # Overdracht OKKIE.
 
 ## AutoScore: automatisch scoren met een camera (proef; bijgewerkt 20 december 2026, opdracht eigenaar)
-- **Status:** in ontwikkeling op branch `claude/autoscore-dartherkenning` (draft-PR #35). **Niet gepubliceerd** en niet
-  naar `main` (besluit eigenaar: eerst bewezen betrouwbaar met de echte camera). Branch blijft beschikbaar.
-- **Besluit eigenaar 20 december:** stoppen met optimaliseren op synthetische beelden; de volgende ronde is gebaseerd
-  op echte beelden. Nieuwe ontwikkeldoelen in `docs/autoscore/PROJECT.md` (≥ 98 % herkend, < 5 % handmatig, < 1 % stil
-  fout, betrouwbaar uittrekken, hervatten na netwerkuitval, geen merkbare vertraging). Uiteindelijk vanaf de iPhone
-  met de externe camera, zonder cloud en zonder laptop die aan moet staan.
-- **Nieuw deze ronde:**
-  - praktijkproef `autoscore-proef.html` (`docs/autoscore/PRAKTIJKPROEF.md`): legt per pijl herkenning,
-    werkelijke score, betrouwbaarheid, "zou vragen", tijden en correcties vast; per beurt het uittrekken; per proef
-    netwerkuitval. Uitkomst tegen de doelen met 95 %-interval, en een ZIP-export met beelden zonder adres of code;
-  - analysetool `tools/autoscore/proef-analyse.mjs` (`--opnieuw` draait de motor opnieuw op de echte beelden);
-  - automatisch opnieuw verbinden (brugclient: wifi hapert, geen eerste beeld; app: camera onbereikbaar bij de
-    start; sessie: toestelcamera valt weg);
-  - iPhone-onderzoek `docs/autoscore/IPHONE.md`. Advies: de camera rechtstreeks in de iOS-app, met een eigen plugin
-    (RTSP + mini-webserver op 127.0.0.1, zelfde protocol als de brug); geen extra hardware, geen certificaat.
-- **Getest (gesimuleerd, `docs/autoscore/TESTRESULTATEN.md` D2):**
-  - unit: proef 8/8, camerabrug 10/10;
-  - e2e: proef van begin tot eind met nep-webcam, proef op telefoonformaat (3 formaten), automatisch opnieuw starten
-    (3 formaten).
-  - Gevonden en hersteld: `clearTimeout` met een rAF-nummer in `session.js`, en een verbindingslus die na het
-    opgeven doorliep.
-  - **Nog geen test met de echte camera.**
+- **Status:**
+  - in ontwikkeling op branch `claude/autoscore-dartherkenning` (draft-PR #35);
+  - **niet gepubliceerd** en niet naar `main` (besluit eigenaar: eerst bewezen betrouwbaar met de echte camera);
+  - de branch blijft beschikbaar.
+- **Besluiten eigenaar 20 december:**
+  - geen optimalisatie meer op synthetische beelden;
+  - praktijkproef van 100 echte pijlen;
+  - darten vanaf de iPhone met de externe camera, zonder cloud en zonder laptop;
+  - bouw de rechtstreekse RTSP-integratie in de iPhone-app;
+  - bereid een TestFlight-versie voor, maar publiceer niets algemeen;
+  - de beugel pas na de praktijktest.
+  Details: `docs/autoscore/PROJECT.md`.
+- **Gebouwd (tweede ronde 20 december): de IP-camera rechtstreeks in de iPhone-app** (`docs/autoscore/IPHONE.md` →
+  *Gebouwd*):
+  - plugin `ios/App/App/OkkieCamera.swift`: RTSP over TCP, een server op 127.0.0.1 met het protocol van de brug, en
+    camera zoeken in het wifi-netwerk;
+  - de bestaande WebCodecs-client en herkenning, ongewijzigd hergebruikt (`js/autoscore/app-camera.js`, bron `app`);
+  - alleen het thuisnetwerk, een code per start, de stroom dicht op de achtergrond, beelden overslaan bij achterstand;
+  - zuiniger uitlezen (alleen het bordgebied);
+  - opnieuw verbinden, ook met een nieuw adres na de achtergrond;
+  - SPS/PPS uit de SDP;
+  - verborgen tot vijf tikken op "Versie"; AutoScore blijft daarna uit tot de gebruiker het aanzet;
+  - de proef-ZIP gaat in de app via het deelmenu;
+  - de proef kan nu ook vanaf de iPhone (`PRAKTIJKPROEF.md`, opzet A).
+- **Getest (alles gesimuleerd, `docs/autoscore/TESTRESULTATEN.md` D3):**
+  - unit 251/251; Playwright volledig 325 geslaagd, 62 bewust overgeslagen, 0 mislukt;
+  - e2e: instelpagina, zelftest-keten met camera-uitval en herstel, ontgrendelen; plus de bestaande AutoScore- en
+    iOS-tests (34 geslaagd lokaal, CI-browsertests groen);
+  - iOS-CI (run 50693516376): compileert, rooktest, UI-tests, Release zonder zelftest, en de camera-zelftest in de
+    simulator groen op iPhone 17 Pro (iOS 26.5) en iPhone SE 2e generatie (iOS 26.2): eerste 6/6 pijlen goed,
+    herstel na camera-uitval, app ±250 MB / ±4 % cpu. iOS 16.4–18 niet getest (niet op de runner);
+  - de simulator ving twee fouten die Chromium niet zag (WebKit en `drawImage` met bronrechthoek; import in het
+    zelftestscript), beide opgelost.
+  - **Nog geen test met de echte camera of een echte iPhone.**
+- **TestFlight:** voorbereid, nog niet geüpload.
+  - De omgeving `testflight` laat deze branch niet toe.
+  - 1.12.0 staat in de App Store, dus de testbuild wordt 1.13.0 via het workflowveld `versie`.
+  - Toestemming gevraagd in **VRAGEN V6** (branch `release/autoscore-1.13.0` + interne upload).
 - **Open:** `docs/autoscore/VRAGEN.md`:
-  - V5 (fysiek: camera tijdelijk ophangen aan USB-stroom; de enige handeling die nu gevraagd wordt);
-  - V1 is alleen nog nodig voor de beugel;
+  - V6 (toestemming TestFlight);
+  - V5 (fysiek: camera tijdelijk ophangen aan USB-stroom);
   - V4 (stroom);
-  - V2 en V3 zijn verwerkt.
+  - V1 (alleen voor de beugel).
 - **Volgende stap:**
-  - na V5: met de laptop als brug positie bepalen, kalibreren en de praktijkproef van 100 pijlen draaien
-    (`PRAKTIJKPROEF.md`);
-  - de ZIP analyseren en op die echte beelden σ, de vraagdrempel en de motor verbeteren;
-  - daarna een acceptatieproef van 300–400 pijlen.
-  - Daarnaast (raakt de proef niet): plugin `OkkieCamera` bouwen en in de simulator testen met de nep-camera
-    (`IPHONE.md`, Volgorde stap 2).
-  - Beugel pas na de bewezen positie (`BEUGEL.md`).
-- **Bouwstenenbibliotheek (workbench):** beoordeeld. De camerabrug (RTSP naar de browser met WebCodecs, zonder
-  dependencies) en de ZIP-schrijver/proefmeting worden pas een kaart als ze met de echte camera bewezen zijn. Nu nog
-  niet toegevoegd.
-- **Volgende actor:** eigenaar (V5 en de praktijkproef), daarna AI (analyse en de iOS-plugin).
+  1. na V6: interne TestFlight-build 1.13.0 (Actions → OKKIE iPhone-app → *Use workflow from*
+     `release/autoscore-1.13.0` → TestFlight aan, versie `1.13.0`);
+  2. na V5: positie bepalen, kalibreren en de proef van 100 pijlen, vanaf de iPhone of de laptop;
+  3. de ZIP analyseren (`tools/autoscore/proef-analyse.mjs --opnieuw`) en de motor verbeteren op echte beelden;
+  4. een acceptatieproef van 300–400 pijlen;
+  5. het beugelontwerp na de bewezen positie.
+- **Bouwstenenbibliotheek (workbench):** beoordeeld. De camerabrug en de iOS-plugin (RTSP naar WebCodecs zonder
+  dependencies) worden pas een kaart als ze met de echte camera bewezen zijn.
+- **Volgende actor:** eigenaar (V6 en V5), daarna AI (TestFlight-build, analyse van de proef).
 
 ## Bezoekersteller in de webapp (16 november 2026, opdracht Martijn)
 - `tools/build-app-site.mjs` zet `<script defer src="https://dashboard.denckh.nl/s.js" data-brand="okkie">` in de head

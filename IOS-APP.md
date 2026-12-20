@@ -272,6 +272,23 @@ Niet via de API en dus handwerk in App Store Connect: App Privacy-labels, EU-han
 | Unit 203 · Worker 98 · web-e2e 255 | ✔ |
 | App Store Connect | versie 1.10.0 met build 53 opnieuw **ingediend** (7-11, 08:24 UTC), `WAITING_FOR_REVIEW`, vrijgave na goedkeuring |
 
+## AutoScore-camera rechtstreeks (branch `claude/autoscore-dartherkenning`, 20 december 2026)
+Optionele proef, verborgen en standaard uit. Details: `docs/autoscore/IPHONE.md`.
+- Eigen plugin `ios/App/App/OkkieCamera.swift`, geregistreerd in `OKKIEBridgeViewController.capacitorDidLoad()`.
+  `CapApp-SPM` (beheerd door de Capacitor-CLI) is niet aangepast.
+- `Info.plist`:
+  - `NSLocalNetworkUsageDescription` (nieuw);
+  - ATS `NSAllowsLocalNetworking` (alleen lokaal; geen `NSAllowsArbitraryLoads`);
+  - de cameratekst noemt nu ook AutoScore met de eigen camera.
+- `dist-ios` bevat nu ook `autoscore.html` en `autoscore-proef.html`. Die pagina's staan niet op app.okkiedarts.nl.
+- Zelftest in de simulator: `tools/ios/camera-selftest.sh`, stap *AutoScore-camera rechtstreeks* in de job
+  *Compileren en rooktest*. Alleen een Debug-build met het startargument `-OKKIECameraSelftest`;
+  `tools/ios/check-release.sh` controleert dat de zelftest niet in Release zit. Groen op het nieuwste toestel en
+  op een iPhone SE 2e generatie (oudste iOS op de runner: 26.2), run 50693516376.
+- TestFlight vanaf deze branch kan niet: de omgeving `testflight` laat alleen `claude/ios-app`, `main` en
+  `release/*` toe. Versie 1.12.0 staat in de App Store, dus een testbuild krijgt een hoger nummer via het veld
+  `versie` van de workflow (zie VRAGEN V6 in `docs/autoscore/VRAGEN.md`).
+
 ## Nog open / bekende beperkingen
 
 - Echte iPhone: build 20 handmatig getest door Martijn (1 november 2026, "werkt goed", geen details); de lijst

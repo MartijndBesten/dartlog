@@ -41,3 +41,15 @@ bevestigingsplek)?
 op een realistische plek. De positiehulp in `autoscore.html` geeft daarna live aan of de plek goed is (scherpte,
 dekking, hoek, licht, resolutie van de triplering); verschuiven kan dan zonder nieuwe vraag. Dit is de enige
 handeling die nu gevraagd wordt.
+
+## V6 — Interne TestFlight-build met AutoScore (toestemming) · open · 20 december 2026
+**Vraag:** mag ik vanaf de AutoScore-branch een branch `release/autoscore-1.13.0` aanmaken en daarvandaan één
+interne TestFlight-build uploaden (versie 1.13.0, alleen groep *OKKIE intern*, niet ingediend voor de App Store)?
+**Waarom:** de secrets voor TestFlight staan in de GitHub-omgeving `testflight`. Die laat alleen `claude/ios-app`,
+`main` en `release/*` toe, niet `claude/autoscore-dartherkenning`. Versie 1.12.0 staat in de App Store
+(READY_FOR_SALE, gecontroleerd op 20 december 2026), dus die versielijn is gesloten. Een testbuild moet daarom een
+hoger nummer hebben. De workflow neemt dat nummer via het veld `versie` over zonder `package.json` te wijzigen. Een
+nieuwe branch pushen en een build naar Apple sturen gebeurt alleen met uitdrukkelijke toestemming. Alternatief:
+zelf `claude/autoscore-*` toevoegen aan de toegestane branches van de omgeving `testflight`.
+**Wat het oplevert:** de proef kan dan vanaf de iPhone, zonder laptop (`PRAKTIJKPROEF.md`, opzet A). De app blijft
+voor iedereen gelijk: AutoScore is verborgen en staat uit.

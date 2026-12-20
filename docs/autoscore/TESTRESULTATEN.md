@@ -84,13 +84,38 @@ het stoppen een willekeurige andere timer vervallen, zoals het bewaren van de pr
 De browserclient bleef na een mislukte eerste verbinding op de achtergrond opnieuw verbinden. En als de wifi wegviel
 zonder dat de verbinding sloot, merkte hij dat niet: hij wachtte eindeloos.
 
+## D3. IP-camera rechtstreeks in de iPhone-app (20 december 2026; gesimuleerd)
+Nep-camera (`tools/camerabrug/nepcamera.cjs`, RTSP) met een **gerenderde** video (`tests/fixtures/autoscore/zelftest.h264`,
+640×360, 10 bps; waarheid T15 D10 D5 / DB SB S6). Geen echte camera, geen echte iPhone, geen echte beelden.
+| Test | Uitkomst |
+|---|---|
+| `tests/e2e/autoscore-app-camera.spec.js` (Chromium, plugin nagebootst tegen de brug) | instelpagina iPhone + desktop ✓; zelftest: kalibratie automatisch, 10 bps, eerste 3 pijlen goed, camera 7 s weg → vanzelf terug |
+| `tests/unit/ios.test.js` (+2), `camerabrug.test.js` (+2), `autoscore.test.js` (+2) | plist/project/registratie, adresregels, server alleen 127.0.0.1 met code, zelftest alleen in Debug; `refresh` na nieuw adres; SPS/PPS uit de SDP; werkgebied uitlezen = zelfde pixels zonder bronrechthoek |
+| iOS-CI run 50693516376 (`tools/ios/camera-selftest.sh`, echte app, echte plugin, Debug) — **nieuw**: iPhone 17 Pro, iOS 26.5 | alle 9 controles ✓; 10 bps; 15 pijlen, eerste 6/6 goed; camera 7 s weg → na ±15 s weer *ok*; reactietijd na beweging mediaan 424 ms; app max 253 MB / gem. 3,7 % cpu; webproces max 223 MB / 8,7 % |
+| idem — **oud**: iPhone SE (2e generatie), iOS 26.2 | alle 9 controles ✓; 9 bps; 12 pijlen, eerste 6/6 goed; herstel ✓; mediaan 444 ms (max 648); app max 229 MB / 3,7 %; webproces max 184 MB / 8,5 % |
+| Release-build (`tools/ios/check-release.sh`) | bevat geen zelftest (`-OKKIECameraSelftest`, `OKKIE-CAMERA-SELFTEST`) ✓ |
+
+Beperkingen: de oudste iOS op de runner is 26.2. **iOS 16.4–18 is niet getest** (geen runtime beschikbaar), en een
+simulator zegt weinig over warmte en accu van een echte iPhone. Geheugen en processor zijn indicaties (Mac-processor).
+In beide runs werd na de tweede herhaling één T15 als S15 gezien; dat zit in de gerenderde video (ook in Chromium) en
+is bewust niet verder geoptimaliseerd (besluit eigenaar: eerst echte beelden).
+
+Gevonden en opgelost door de simulator (niet zichtbaar in Chromium):
+- het geïnjecteerde zelftestscript had geen basis-URL voor `import('./…')` → absolute URL;
+- `drawImage(VideoFrame, sx, sy, sw, sh, …)` (bronrechthoek) leest WebKit anders uit dan Chromium: pijlen kwamen
+  stabiel op verkeerde plekken (T15 → S13, D10 → S6). Nu wordt het hele beeld verschoven getekend op een canvas ter
+  grootte van het werkgebied: dezelfde pixels, en nog steeds alleen het bordgebied uitgelezen.
+
 ## E. Regressie
-- Unit: 234/234 (`npm test`).
-- Playwright volledig: 312 geslaagd, 57 bewust overgeslagen (platformspecifiek), 0 mislukt (`npx playwright test`,
+- Unit: 251/251 (`npm test`).
+- Playwright volledig: 325 geslaagd, 62 bewust overgeslagen (platformspecifiek), 0 mislukt (`npx playwright test`,
   lokaal Chromium).
+- iOS-CI: compileren, rooktest, XCUITests en Release-controle groen (run 50693516376).
 
 ## Nog te doen voor publicatie
 1. Praktijkproef van 100 pijlen met de LSC-camera op een tijdelijke plek (`PRAKTIJKPROEF.md`, VRAGEN V5).
 2. Op die echte beelden: σ, vraagdrempel en motor verbeteren (`proef-analyse.mjs --opnieuw` als meetlat).
 3. Acceptatieproef van 300–400 pijlen tegen de doelen in `PROJECT.md`.
-4. Pas daarna: beugel ontwerpen, iPhone-route (`IPHONE.md`) op een echt toestel, en beslissen over publicatie.
+4. Interne TestFlight-build (VRAGEN V6) en de iPhone-route op een echt toestel: toestemming *Lokaal netwerk*, warmte
+   en accu bij 2K, gedrag van de echte camera.
+5. Pas daarna: beugel ontwerpen en beslissen over publicatie.

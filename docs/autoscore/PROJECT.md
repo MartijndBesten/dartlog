@@ -38,6 +38,22 @@ Correctie blijft altijd 1–2 tikken. Volledige regressie groen (`npm test`, `np
 - Niets publiceren; de ontwikkelbranch blijft beschikbaar. Definitieve beugel pas na het vaststellen van de optimale
   camerapositie.
 
+## Besluiten 20 december 2026, tweede opdracht (eigenaar)
+- De rechtstreekse RTSP-integratie bouwen in de native iPhone-app. Randvoorwaarden:
+  - geen laptop, Raspberry Pi, cloudverwerking of extra abonnement;
+  - camerabeelden direct en lokaal op de iPhone verwerken, met de bestaande herkenningsmotor;
+  - eenvoudige camera-installatie en automatisch opnieuw verbinden;
+  - accu, warmte en geheugen beperken;
+  - alle bestaande functies en gebruikersgegevens behouden;
+  - ook testen op oudere ondersteunde iPhones;
+  - AutoScore volledig optioneel.
+  Uitvoering: `IPHONE.md` → *Gebouwd*.
+- Een TestFlight-versie voorbereiden, maar nog niets algemeen publiceren. De motor niet verder optimaliseren op
+  synthetische beelden: dat gebeurt met de praktijkproef van 100 echte pijlen. Het beugelontwerp volgt na de
+  praktijktest.
+- Einddoel van de eigenaar: één betaalbare camera, één iPhone en één verstelbare 3D-geprinte beugel, zonder
+  abonnement, volledig automatisch scoren.
+
 ## Documenten
 `ARCHITECTUUR.md` · `ONDERZOEK.md` · `PRAKTIJKPROEF.md` · `IPHONE.md` · `TESTRESULTATEN.md` · `VRAGEN.md` · `BEUGEL.md` · `tools/camerabrug/README.md`.
 Status en volgende stap: `HANDOFF.md` in de hoofdmap (sectie AutoScore).

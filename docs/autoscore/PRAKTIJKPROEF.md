@@ -37,7 +37,17 @@ score met 95 % zekerheid tussen 93 % en 99,5 %. Om ≥ 98 % aan te tonen zijn on
 < 1 % stille fouten aan te tonen ongeveer 400 pijlen zonder stille fout. De uitkomst toont dit interval steeds mee.
 Daarom: eerst 100 pijlen om te leren en af te stellen, daarna een acceptatieproef van 300–400 pijlen.
 
-## Opzet (eenmalig)
+## Opzet A: vanaf de iPhone (OKKIE.-app, interne TestFlight-build) — zonder laptop
+1. Camera tijdelijk ophangen op de plek die de positiehulp het beste vindt, aan USB-stroom (zie hieronder, stap 1).
+2. iPhone (iOS 16.4 of nieuwer) op hetzelfde wifi-netwerk als de camera. Open de interne TestFlight-build van OKKIE.
+3. Meer → vijf keer op "Versie" tikken → bij Instellingen verschijnt *Automatisch scoren met camera* →
+   *Camera instellen*.
+4. Bron *IP-camera (rechtstreeks)* → *Zoek camera* (de eerste keer vraagt iOS toestemming voor het lokale netwerk:
+   *Sta toe*) of typ het adres → *Camera starten* → positie beoordelen → *Bord automatisch herkennen* → *Opslaan*.
+5. Onderaan *Praktijkproef openen* → *Proef starten*. Na afloop gaat het ZIP-bestand via het iOS-deelmenu
+   (*Bewaar in Bestanden* of rechtstreeks delen).
+
+## Opzet B: met de laptop als brug
 1. Camera tijdelijk ophangen op de plek die de positiehulp (`autoscore.html` → Camerapositie) het beste vindt, aan
    USB-stroom. Geen definitieve beugel: die volgt pas als deze plek bewezen goed is (`BEUGEL.md`).
 2. Laptop met Node 18+ in hetzelfde netwerk. De ontwikkelbranch staat niet op app.okkiedarts.nl (niets
