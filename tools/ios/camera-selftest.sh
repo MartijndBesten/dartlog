@@ -49,9 +49,12 @@ run_on() { # $1 = naam, $2 = UDID
   grep -aq '"soort":"sessie"' "$log" || { echo "::error::$name: zelftest kwam niet op gang"; grep -a "⚡️\|OKKIE-CAMERA" "$log" | tail -40; xcrun simctl io "$dev" screenshot "$OUT/$name.png" >/dev/null || true; return 1; }
   # Geheugen (RSS, MB) en processortijd van de app en het webproces, elke 3 s.
   ( while kill -0 "$lpid" 2>/dev/null; do
-      app=$(pgrep -n -f "$dev.*/App.app/App" || pgrep -n -f "/App.app/App" || true)
-      web=$(pgrep -n -f "$dev.*WebKit.WebContent" || pgrep -n -f "WebKit.WebContent" || true)
-      for p in $app $web; do ps -o rss=,%cpu=,comm= -p "$p" 2>/dev/null | awk -v p="$p" '{ printf "%s %d %.1f %s\n", p, $1/1024, $2, $3 }'; done
+      # Eén ps-aanroep; de app herkend aan UDID + App.app, het webproces (WebKit.WebContent: geen UDID in het pad)
+      # als het grootste lopende webproces. Uitvoer: pid MB cpu App|WebContent.
+      ps -axo pid=,rss=,%cpu=,command= | awk -v dev="$dev" '
+        index($0, dev) && $0 ~ /\/App\.app\/App( |$)/ { printf "%s %d %.1f App\n", $1, $2/1024, $3 }
+        $0 ~ /WebKit\.WebContent/ && $2 > wr { wr = $2; w = sprintf("%s %d %.1f WebContent", $1, $2/1024, $3) }
+        END { if (w) print w }'
       echo "--"; sleep 3
     done ) > "$samples" 2>/dev/null &
   # Na de eerste pijlen: camera 7 s weg (stroomstoring, wifi) en terug.
@@ -61,16 +64,19 @@ run_on() { # $1 = naam, $2 = UDID
   xcrun simctl io "$dev" screenshot "$OUT/$name.png" >/dev/null || true
   xcrun simctl terminate "$dev" "$BUNDLE" || true; sleep 1; kill "$lpid" 2>/dev/null || true
   echo "::group::Console $name"; grep -a "⚡️\|OKKIE-CAMERA" "$log" | cut -c1-400 || true; echo "::endgroup::"
+  echo "::group::Meting $name (pid MB cpu proces, elke 3 s)"; head -40 "$samples" || true; echo "::endgroup::"
   node tools/ios/camera-selftest-check.mjs "$log" "$TRUTH" "$samples" "$name"
 }
+FAIL=0
 
 if [ "$WHICH" = nieuw ] || [ "$WHICH" = beide ]; then
-  run_on nieuw "$(tools/ios/pick-simulator.sh)"
+  run_on nieuw "$(tools/ios/pick-simulator.sh)" || FAIL=1
 fi
 if [ "$WHICH" = oud ] || [ "$WHICH" = beide ]; then
   IFS='|' read -r udid type rt tname rver < <(old_sim)
   if [ -z "$udid" ]; then udid=$(xcrun simctl create "OKKIE oud $tname" "$type" "$rt"); fi
   echo "Oud toestel: $tname met iOS $rver ($udid)"
-  run_on "oud" "$udid"
+  run_on "oud" "$udid" || FAIL=1
 fi
+[ "$FAIL" = 0 ] || { echo "::error::Camera-zelftest mislukt (zie hierboven)"; exit 1; }
 echo "Camera-zelftest geslaagd (gesimuleerd: nep-camera en gerenderde video)."
