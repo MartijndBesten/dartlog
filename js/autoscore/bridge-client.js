@@ -46,14 +46,16 @@ export function createUnitParser(onUnit) {
   };
 }
 
-export async function openBridgeCamera({ url, token, stream = 'main' }, { onStatus = () => {}, fetchImpl = globalThis.fetch, firstFrameMs = 15000, stallMs = 6000, retryMs = 1000 } = {}) {
+// refresh(): optioneel, vóór elke nieuwe verbinding na een onderbreking; geeft { url, token } (de iPhone-app kan na de
+// achtergrond een ander adres of een andere poort krijgen, zie app-camera.js).
+export async function openBridgeCamera({ url, token, stream = 'main' }, { onStatus = () => {}, fetchImpl = globalThis.fetch, firstFrameMs = 15000, stallMs = 6000, retryMs = 1000, refresh = null } = {}) {
   if (!url) throw new Error('Vul het adres van de camerabrug in.');
   // WebCodecs bestaat alleen in een beveiligde context (https of localhost). Een pagina via http://<ip-van-de-brug>
   // op een telefoon is dat niet: open OKKIE. dan op de computer van de brug zelf (http://localhost:8787).
   if (globalThis.isSecureContext === false) throw new Error('Het camerabeeld van de brug werkt alleen via https of op de computer van de brug zelf (http://localhost:8787). Op een telefoon: gebruik de camera van de telefoon.');
   if (typeof VideoDecoder === 'undefined') throw new Error('Deze browser kan het camerabeeld niet zelf decoderen (WebCodecs ontbreekt). Gebruik een recente Chrome, Edge of Safari.');
-  const base = url.replace(/\/+$/, '');
-  const q = `code=${encodeURIComponent(token || '')}`;
+  let base = url.replace(/\/+$/, '');
+  let q = `code=${encodeURIComponent(token || '')}`;
   // Eerst de status: geeft een duidelijke melding bij een verkeerde code of een slapende camera.
   let st;
   try { st = await (await fetchImpl(`${base}/brug/status?${q}`, { cache: 'no-store' })).json(); }
@@ -111,9 +113,14 @@ export async function openBridgeCamera({ url, token, stream = 'main' }, { onStat
   }
 
   async function connect() {
-    while (!stopped) {
+    for (let attempt = 0; !stopped; attempt++) {
       ctrl = new AbortController();
       try {
+        if (attempt > 0 && refresh) {
+          const r = await refresh();
+          if (stopped) return;
+          if (r?.url) { base = r.url.replace(/\/+$/, ''); q = `code=${encodeURIComponent(r.token || '')}`; }
+        }
         const res = await fetchImpl(`${base}/brug/stroom?s=${stream}&${q}`, { signal: ctrl.signal, cache: 'no-store' });
         if (!res.ok || !res.body) throw new Error('stroom ' + res.status);
         needKey = true;

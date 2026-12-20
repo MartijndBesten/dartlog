@@ -65,7 +65,7 @@ async function prepare() {
   const settings = loadSettings();
   const cal = calibrationFor(settings);
   const items = [
-    { ok: true, t: settings.source === 'brug' ? `Camera: IP-camera via de camerabrug (${settings.bridge.stream === 'sub' ? 'substroom' : 'hoofdbeeld'})` : 'Camera: camera van dit toestel' },
+    { ok: true, t: settings.source === 'brug' ? `Camera: IP-camera via de camerabrug (${settings.bridge.stream === 'sub' ? 'substroom' : 'hoofdbeeld'})` : settings.source === 'app' ? `Camera: IP-camera rechtstreeks in de app (${settings.camera.stream === 'sub' ? 'substroom' : 'hoofdbeeld'})` : 'Camera: camera van dit toestel' },
     { ok: !!cal, t: cal ? `Kalibratie opgeslagen (${new Date(cal.at).toLocaleString('nl-NL')}, ${cal.method})` : 'Nog geen kalibratie: stel eerst de camera in.' },
     { ok: true, t: `Vraagdrempel: ${Math.round(settings.askBelow * 100)} % (daaronder zou OKKIE in de app vragen)` },
   ];
@@ -88,7 +88,7 @@ async function begin(fresh) {
   if (!cal) return;
   if (fresh || !ui.proef) {
     await dbClear('beelden').catch(() => {});
-    ui.proef = nieuweProef({ doel: Number($('pf-doel').value), askBelow: settings.askBelow, beelden: $('pf-beelden').checked, bron: { soort: settings.source, stroom: settings.source === 'brug' ? settings.bridge.stream : null }, kalibratie: cal.model });
+    ui.proef = nieuweProef({ doel: Number($('pf-doel').value), askBelow: settings.askBelow, beelden: $('pf-beelden').checked, bron: { soort: settings.source, stroom: settings.source === 'brug' ? settings.bridge.stream : settings.source === 'app' ? settings.camera.stream : null }, kalibratie: cal.model });
   }
   ui.proef.afgerond = null;
   ui.beurt = ui.proef.beurten.find(b => !b.bevestigd) || nieuweBeurt(ui.proef);

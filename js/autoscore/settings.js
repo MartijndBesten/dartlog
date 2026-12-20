@@ -7,9 +7,11 @@ export function defaults() {
   return {
     v: 1,
     enabled: false,           // AutoScore aan/uit (standaard uit: wie geen camera heeft, ziet niets extra)
-    source: 'toestel',        // 'toestel' (camera van telefoon/laptop) of 'brug' (IP-camera via de camerabrug)
+    source: 'toestel',        // 'toestel' (camera van telefoon/laptop), 'brug' (IP-camera via de camerabrug) of
+                              // 'app' (IP-camera rechtstreeks, alleen in de iPhone-app: app-camera.js)
     deviceId: '',             // gekozen camera van dit toestel
     bridge: { url: '', token: '', stream: 'main' },
+    camera: { host: '', port: 8554, stream: 'main' },   // IP-camera rechtstreeks (alleen op dit toestel)
     board: 'bord-1',
     askBelow: 0.8,            // onder deze betrouwbaarheid vraagt OKKIE om bevestiging
     preview: false,           // live beeld standaard tonen tijdens het spelen
@@ -22,7 +24,7 @@ export function loadSettings(storage = globalThis.localStorage) {
     const raw = storage?.getItem(KEY);
     if (!raw) return defaults();
     const j = JSON.parse(raw);
-    return { ...defaults(), ...j, bridge: { ...defaults().bridge, ...(j.bridge || {}) }, calibrations: j.calibrations || {} };
+    return { ...defaults(), ...j, bridge: { ...defaults().bridge, ...(j.bridge || {}) }, camera: { ...defaults().camera, ...(j.camera || {}) }, calibrations: j.calibrations || {} };
   } catch { return defaults(); }
 }
 
@@ -31,7 +33,9 @@ export function saveSettings(s, storage = globalThis.localStorage) {
 }
 
 export function cameraKey(s) {
-  return s.source === 'brug' ? 'brug:' + (s.bridge.stream || 'main') : 'toestel:' + (s.deviceId || 'standaard');
+  if (s.source === 'brug') return 'brug:' + (s.bridge.stream || 'main');
+  if (s.source === 'app') return 'app:' + (s.camera?.stream || 'main');
+  return 'toestel:' + (s.deviceId || 'standaard');
 }
 export function calibrationFor(s) { return s.calibrations[cameraKey(s) + '|' + s.board] || null; }
 export function storeCalibration(s, model, method) {

@@ -71,7 +71,16 @@ function maakNepCamera(opties = {}) {
     fps: opties.fps || 15,
     bronnen: { hoofd: beelden(opties.hoofd), sub: beelden(opties.sub || opties.hoofd) },
     herhaal: opties.herhaal !== false,   // aan het eind opnieuw beginnen (zoals een camera die doorloopt)
+    sdpParameters: !!opties.sdpParameters,   // SPS/PPS alleen in de SDP (sprop-parameter-sets), niet in de stroom
   };
+  if (cam.sdpParameters) {
+    const ps = [];
+    for (const naam of ['hoofd', 'sub']) for (const b of cam.bronnen[naam]) {
+      for (const n of b.nals) if (((n[0] & 0x1f) === 7 || (n[0] & 0x1f) === 8) && !ps.some(x => x.equals(n))) ps.push(n);
+      b.nals = b.nals.filter(n => (n[0] & 0x1f) !== 7 && (n[0] & 0x1f) !== 8);
+    }
+    cam.sprop = ps.map(n => n.toString('base64')).join(',');
+  }
 
   function verwerkSocket(sock) {
     cam.verbindingen += 1;
@@ -96,7 +105,7 @@ function maakNepCamera(opties = {}) {
         const ok = (extra = '', body = '') => sock.write(`RTSP/1.0 200 OK\r\nCSeq: ${cseq}\r\nServer: LSC-Tuya-smolrtsp\r\n${extra}${body ? `Content-Length: ${Buffer.byteLength(body)}\r\n` : ''}\r\n${body}`);
         if (methode === 'OPTIONS' || methode === 'GET_PARAMETER') { ok('Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER\r\n'); }
         else if (methode === 'DESCRIBE') {
-          ok('Content-Type: application/sdp\r\n', 'v=0\r\no=- 0 0 IN IP4 0.0.0.0\r\ns=LSC Camera\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\na=control:*\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=fmtp:96 packetization-mode=1;profile-level-id=640028\r\na=control:trackID=0\r\n');
+          ok('Content-Type: application/sdp\r\n', `v=0\r\no=- 0 0 IN IP4 0.0.0.0\r\ns=LSC Camera\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\na=control:*\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=fmtp:96 packetization-mode=1;profile-level-id=640028${cam.sprop ? ';sprop-parameter-sets=' + cam.sprop : ''}\r\na=control:trackID=0\r\n`);
         } else if (methode === 'SETUP') {
           if (cam.kijkers.size >= 4) { sock.write(`RTSP/1.0 453 Not Enough Bandwidth\r\nCSeq: ${cseq}\r\n\r\n`); continue; }
           cam.kijkers.add(kijker);

@@ -2,6 +2,7 @@
 // meetlat voor de camerapositie, gevonden inslagpunten met betrouwbaarheid en alternatieven, en een logboek.
 import { createEngine, createGrabber } from './engine.js';
 import { listDeviceCameras, openDeviceCamera } from './sources.js';
+import { appCameraAvailable, openAppCamera, scanAppCameras, validCameraHost } from './app-camera.js';
 import { loadSettings, saveSettings, calibrationFor, storeCalibration } from './settings.js';
 import { drawBoard, drawDarts, drawHandles, drawLoupe, confColor } from './overlay.js';
 import { modelFromJSON, defaultPoints } from './calibration.js';
@@ -37,20 +38,59 @@ async function fillSources() {
   let cams = [];
   try { cams = await listDeviceCameras(); } catch {}
   if (!cams.length) cams = [{ id: '', label: 'Camera van dit toestel' }];
+  // In de iPhone-app: de IP-camera rechtstreeks (zonder computer) bovenaan.
+  if (appCameraAvailable()) sel.append(new Option('IP-camera (rechtstreeks)', 'app'));
   for (const c of cams) sel.append(new Option(c.label, 'toestel:' + c.id));
   sel.append(new Option('IP-camera via camerabrug', 'brug'));
-  sel.value = settings.source === 'brug' ? 'brug' : 'toestel:' + (cams.some(c => c.id === settings.deviceId) ? settings.deviceId : cams[0].id);
-  $('as-bridge').hidden = sel.value !== 'brug';
+  sel.value = settings.source === 'brug' ? 'brug' : settings.source === 'app' && appCameraAvailable() ? 'app' : 'toestel:' + (cams.some(c => c.id === settings.deviceId) ? settings.deviceId : cams[0].id);
+  showSource(sel.value);
   $('as-bridge-url').value = settings.bridge.url; $('as-bridge-token').value = settings.bridge.token; $('as-bridge-stream').value = settings.bridge.stream;
+  $('as-ipcam-host').value = settings.camera.host; $('as-ipcam-stream').value = settings.camera.stream;
 }
-$('as-source').addEventListener('change', e => { $('as-bridge').hidden = e.target.value !== 'brug'; });
+function showSource(v) {
+  $('as-bridge').hidden = v !== 'brug';
+  $('as-ipcam').hidden = v !== 'app';
+  if (v !== 'app') $('as-ipcam-found').hidden = true;
+}
+$('as-source').addEventListener('change', e => showSource(e.target.value));
+
+// Zoeken in het eigen wifi-netwerk naar een camera met RTSP (poort 8554). De eerste keer vraagt iOS om toestemming
+// voor het lokale netwerk.
+$('as-ipcam-scan').addEventListener('click', async () => {
+  const btn = $('as-ipcam-scan'), list = $('as-ipcam-found');
+  btn.disabled = true; list.hidden = true; list.innerHTML = '';
+  msg('as-src-msg', 'Zoeken in je wifi-netwerk… (duurt een paar seconden)');
+  try {
+    const r = await scanAppCameras({ port: Number(settings.camera.port) || 8554 });
+    if (!r.cameras.length) {
+      msg('as-src-msg', 'Geen camera gevonden. Staat de camera aan en zit hij op hetzelfde wifi-netwerk? Gaf je OKKIE. toestemming voor het lokale netwerk (Instellingen → Privacy → Lokaal netwerk)?', true);
+    } else {
+      for (const c of r.cameras) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'as-btn'; b.textContent = c.host;
+        b.addEventListener('click', () => { $('as-ipcam-host').value = c.host; list.hidden = true; msg('as-src-msg', `Camera ${c.host} gekozen. Tik op Camera starten.`); });
+        list.append(b);
+      }
+      list.hidden = false;
+      if (r.cameras.length === 1) $('as-ipcam-host').value = r.cameras[0].host;
+      msg('as-src-msg', r.cameras.length === 1 ? `Camera gevonden op ${r.cameras[0].host}. Tik op Camera starten.` : `${r.cameras.length} apparaten gevonden. Kies je camera.`);
+    }
+  } catch (e) { msg('as-src-msg', e?.message || 'Zoeken lukte niet.', true); }
+  finally { btn.disabled = false; }
+});
 
 async function start() {
   stop();
   const v = $('as-source').value;
   msg('as-src-msg', 'Camera wordt gestart…');
   try {
-    if (v === 'brug') {
+    if (v === 'app') {
+      const host = $('as-ipcam-host').value.trim();
+      if (!validCameraHost(host)) throw new Error('Vul het adres van de camera in je thuisnetwerk in (bijvoorbeeld 192.168.1.40), of tik op Zoek camera.');
+      settings.source = 'app';
+      settings.camera = { ...settings.camera, host, stream: $('as-ipcam-stream').value };
+      ui.src = await openAppCamera(settings.camera, { onStatus: s => msg('as-src-msg', s.text, s.level === 'err') });
+    } else if (v === 'brug') {
       settings.source = 'brug';
       settings.bridge = { url: $('as-bridge-url').value.trim(), token: $('as-bridge-token').value.trim(), stream: $('as-bridge-stream').value };
       const { openBridgeCamera } = await import('./bridge-client.js');

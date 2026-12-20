@@ -42,6 +42,15 @@ export async function startSession(settings, { onStatus = () => {}, onDart = () 
         },
       });
     }
+    if (settings.source === 'app') {
+      const { openAppCamera } = await import('./app-camera.js');
+      return openAppCamera(settings.camera, {
+        onStatus: s => {
+          if (s.link) { link = s.link; }
+          status(s.level === 'ok' ? 'ok' : s.level === 'err' ? 'err' : 'warn', s.text, s.link ? { link: s.link } : {});
+        },
+      });
+    }
     return openDeviceCamera({ deviceId: settings.deviceId });
   }
   try { src = await open(); }

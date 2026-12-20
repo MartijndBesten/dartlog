@@ -28,19 +28,28 @@ export function createEngine({ useWorker = true } = {}) {
 
 // Beeld uit een bron (video, VideoFrame, ImageBitmap, canvas) als RGBA, eventueel alleen een uitsnede.
 // Hergebruikt één canvas; geeft { data, width, height, crop? } terug, klaar om naar de worker te sturen.
+// Met een werkgebied (region) wordt alleen dat stuk getekend en uitgelezen: bij een 2K-camera scheelt dat per beeld
+// het kopiëren van het hele beeld (minder rekenwerk, warmte en accu op de telefoon). Zelfde pixels als voorheen.
 export function createGrabber() {
   let canvas = null, ctx = null;
-  return function grab(source, width, height, region = null) {
+  const size = (w, h) => {
     if (!canvas) {
-      canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
+      canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
       ctx = canvas.getContext('2d', { willReadFrequently: true });
     }
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    ctx.drawImage(source, 0, 0, width, height);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  };
+  return function grab(source, width, height, region = null) {
     if (region) {
-      const img = ctx.getImageData(region.x, region.y, region.w, region.h);
-      return { data: img.data, width: img.width, height: img.height, crop: { x: region.x, y: region.y } };
+      const x = Math.max(0, Math.min(width - 1, Math.round(region.x))), y = Math.max(0, Math.min(height - 1, Math.round(region.y)));
+      const w = Math.max(1, Math.min(width - x, Math.round(region.w))), h = Math.max(1, Math.min(height - y, Math.round(region.h)));
+      size(w, h);
+      ctx.drawImage(source, x, y, w, h, 0, 0, w, h);
+      const img = ctx.getImageData(0, 0, w, h);
+      return { data: img.data, width: w, height: h, crop: { x, y } };
     }
+    size(width, height);
+    ctx.drawImage(source, 0, 0, width, height);
     const img = ctx.getImageData(0, 0, width, height);
     return { data: img.data, width, height };
   };

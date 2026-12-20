@@ -40,6 +40,16 @@
           <select id="as-bridge-stream"><option value="main">scherp (hoofdbeeld)</option><option value="sub">licht (substroom)</option></select>
         </label>
       </div>
+      <div id="as-ipcam" class="as-row" hidden>
+        <label class="as-field grow">Adres van de camera
+          <input id="as-ipcam-host" type="text" inputmode="decimal" placeholder="192.168.1.40" autocomplete="off" autocapitalize="off" spellcheck="false" data-testid="autoscore-ipcam-host">
+        </label>
+        <label class="as-field">Beeld
+          <select id="as-ipcam-stream"><option value="main">scherp (hoofdbeeld)</option><option value="sub">licht (substroom)</option></select>
+        </label>
+        <button id="as-ipcam-scan" class="as-btn" type="button" data-testid="autoscore-ipcam-scan">Zoek camera</button>
+      </div>
+      <div id="as-ipcam-found" class="as-row" hidden></div>
       <p id="as-src-msg" class="as-msg" role="status"></p>
     </section>
 

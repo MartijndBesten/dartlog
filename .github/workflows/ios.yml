@@ -14,12 +14,17 @@ on:
   push:
     # Ook main (iOS-project staat daar sinds de samenvoeging). Een push bouwt alleen voor de simulator;
     # TestFlight start nooit vanzelf, alleen handmatig (workflow_dispatch met testflight=true).
-    branches: [main, 'claude/ios-**', 'feature/**', 'release/**']
+    # claude/autoscore-**: AutoScore met de IP-camera rechtstreeks in de app (bouwen + camera-zelftest, geen upload).
+    branches: [main, 'claude/ios-**', 'claude/autoscore-**', 'feature/**', 'release/**']
     paths:
       - 'ios/**'
       - 'js/**'
       - 'css/**'
       - 'index.html'
+      - 'autoscore.html'
+      - 'autoscore-proef.html'
+      - 'tests/fixtures/autoscore/**'
+      - 'tools/camerabrug/**'
       - 'community/**'
       - 'uitleg/**'
       - 'vrienden/**'
@@ -139,6 +144,12 @@ jobs:
           BIN=build-release/Build/Products/Release-iphonesimulator/App.app/App
           test -f "$BIN"
           tools/ios/check-release.sh "$BIN" build/Build/Products/Debug-iphonesimulator/App.app/App.debug.dylib build/Build/Products/Debug-iphonesimulator/App.app/App
+      - name: AutoScore-camera rechtstreeks (zelftest, gesimuleerd)
+        # Echte plugin OkkieCamera in de Debug-build tegen een nep-camera met een gerenderde video: verbinden,
+        # kalibreren, herkennen, camera 7 s weg en vanzelf terug; geheugen en processor als indicatie. Op de nieuwste
+        # iPhone-simulator en op het oudste beschikbare toestel/iOS (minimaal 16.4). Zie tools/ios/camera-selftest.sh.
+        timeout-minutes: 15
+        run: tools/ios/camera-selftest.sh build/Build/Products/Debug-iphonesimulator/App.app camera-selftest beide
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -149,15 +160,18 @@ jobs:
             uitests.log
             uitests.xcresult
             build-release.log
+            camera-selftest/
           retention-days: 14
 
   testflight:
     name: TestFlight
     needs: simulator
-    # Alleen handmatig, met vinkje, en alleen vanaf een toegestane branch.
+    # Alleen handmatig, met vinkje, en alleen vanaf een toegestane branch. Vanaf de AutoScore-branch alleen een
+    # interne testbuild (nooit geschikt voor de App Store).
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.testflight &&
-      (github.ref == 'refs/heads/claude/ios-app' || startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main')
+      (github.ref == 'refs/heads/claude/ios-app' || startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main' ||
+       (github.ref == 'refs/heads/claude/autoscore-dartherkenning' && !inputs.appstore))
     runs-on: macos-26
     timeout-minutes: 60
     # Aanbevolen: zet de drie secrets als environment-secrets van "testflight" en beperk die environment tot de
@@ -298,9 +312,11 @@ jobs:
   appstoreconnect:
     name: App Store Connect (${{ inputs.asc }})
     # Alleen handmatig en alleen vanaf een toegestane branch; secrets uit de environment "testflight".
+    # Vanaf de AutoScore-branch alleen status (lezen), nooit voorbereiden of indienen.
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.asc != 'geen' &&
-      (github.ref == 'refs/heads/claude/ios-app' || startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main')
+      (github.ref == 'refs/heads/claude/ios-app' || startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main' ||
+       (github.ref == 'refs/heads/claude/autoscore-dartherkenning' && inputs.asc == 'status'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: testflight

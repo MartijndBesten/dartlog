@@ -173,3 +173,61 @@ test('geen eerste beeld: client stopt helemaal (geen verbindingslus op de achter
   await new Promise(r => setTimeout(r, 600));
   assert.equal(streams, n, 'na het opgeven geen nieuwe pogingen meer');
 });
+
+test('iPhone-app: na de achtergrond een nieuw adres (refresh) en de client gaat daar verder', async t => {
+  const { openBridgeCamera } = await import('../../js/autoscore/bridge-client.js');
+  const saved = { VideoDecoder: globalThis.VideoDecoder, EncodedVideoChunk: globalThis.EncodedVideoChunk, isSecureContext: globalThis.isSecureContext };
+  globalThis.isSecureContext = true;
+  globalThis.EncodedVideoChunk = class { constructor(o) { Object.assign(this, o); } };
+  globalThis.VideoDecoder = class { static async isConfigSupported() { return { supported: true }; } constructor({ output }) { this.output = output; this.state = 'unconfigured'; this.decodeQueueSize = 0; } configure() { this.state = 'configured'; } decode() { this.output({ displayWidth: 64, displayHeight: 36, close() {} }); } close() {} };
+  t.after(() => Object.assign(globalThis, saved));
+  const unit = new Uint8Array([0, 0, 0, 1, 0x67, 0x4d, 0x40, 0x1e, 0, 0, 0, 1, 0x65, 0x88]);
+  const kop = new Uint8Array(12); new DataView(kop.buffer).setUint32(0, unit.length); new DataView(kop.buffer).setUint32(8, 1);
+  const asked = [];
+  // Oud adres (poort 1) geeft één beeld en sluit dan; daarna alleen nog het nieuwe adres (poort 2) met nieuwe code.
+  const fetchImpl = async (url, { signal } = {}) => {
+    asked.push(url);
+    if (url.includes('/brug/status')) return { json: async () => ({ ok: true, camera: { bereikbaar: true } }) };
+    if (url.startsWith('http://127.0.0.1:1/')) {
+      if (asked.filter(u => u.startsWith('http://127.0.0.1:1/brug/stroom')).length > 1) throw new TypeError('Load failed');
+      return { ok: true, body: new ReadableStream({ start(c) { c.enqueue(kop); c.enqueue(unit); c.close(); } }) };
+    }
+    return { ok: true, body: new ReadableStream({ start(c) { const iv = setInterval(() => { try { c.enqueue(kop); c.enqueue(unit); } catch { clearInterval(iv); } }, 30); signal?.addEventListener('abort', () => { clearInterval(iv); c.error(new Error('afgebroken')); }); } }) };
+  };
+  let refreshes = 0;
+  const src = await openBridgeCamera({ url: 'http://127.0.0.1:1', token: 'oud' }, { fetchImpl, retryMs: 50, firstFrameMs: 3000, refresh: async () => { refreshes++; return { url: 'http://127.0.0.1:2/', token: 'nieuw' }; } });
+  t.after(() => src.stop());
+  await new Promise(r => setTimeout(r, 800));
+  assert.ok(refreshes >= 1, 'refresh gevraagd');
+  assert.ok(asked.some(u => u === 'http://127.0.0.1:2/brug/stroom?s=main&code=nieuw'), 'nieuw adres en nieuwe code gebruikt');
+  assert.ok(src.frameId() > 3, 'beelden via het nieuwe adres');
+});
+
+test('camera met SPS/PPS alleen in de SDP: brug zet ze vóór elk sleutelbeeld (zelfde regel als de iPhone-app)', async t => {
+  const { spropSets } = require('../../tools/camerabrug/rtsp.cjs');
+  assert.deepEqual(spropSets('a=fmtp:96 packetization-mode=1;sprop-parameter-sets=Z00AHg==,aO48gA==\r\n').map(b => [...b]), [[0x67, 0x4d, 0x00, 0x1e], [0x68, 0xee, 0x3c, 0x80]]);
+  assert.deepEqual(spropSets('a=fmtp:96 packetization-mode=1'), []);
+  const { url, cam } = await opzet(t, { sdpParameters: true });
+  assert.ok(cam.sprop.length > 8, 'nep-camera stuurt sprop-parameter-sets');
+  assert.ok(!cam.bronnen.hoofd.some(b => b.nals.some(n => (n[0] & 0x1f) === 7)), 'geen SPS meer in de stroom');
+  const res = await fetch(`${url}/brug/stroom?s=main&code=abcd-efgh`);
+  const reader = res.body.getReader();
+  let buf = Buffer.alloc(0);
+  const units = [];
+  while (units.length < 3) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf = Buffer.concat([buf, Buffer.from(value)]);
+    while (buf.length >= 12 && buf.length >= 12 + buf.readUInt32BE(0)) {
+      const len = buf.readUInt32BE(0);
+      units.push({ key: buf.readUInt32BE(8) === 1, data: buf.subarray(12, 12 + len) });
+      buf = buf.subarray(12 + len);
+    }
+  }
+  await reader.cancel();
+  assert.equal(units[0].key, true);
+  const { splitNals } = await import('../../js/autoscore/bridge-client.js');
+  const types = splitNals(new Uint8Array(units[0].data)).map(n => n[0] & 0x1f);
+  assert.deepEqual(types.slice(0, 2), [7, 8], 'SPS en PPS vooraan in het sleutelbeeld');
+  assert.ok(types.includes(5));
+});

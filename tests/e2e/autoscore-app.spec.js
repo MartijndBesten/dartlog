@@ -146,3 +146,21 @@ test('praktijkproef op telefoonformaat: beurt bevestigen en verbeteren met duim-
   await expect(page.locator('#pf-count')).toHaveText('3');
   await expect(page.locator('#pf-tally')).toContainText('2 van 3 goed herkend · 1× handmatig · 1× onopgemerkt fout');
 });
+
+test('verborgen tot ontgrendeld: vijf tikken op "Versie" tonen het schuifje, AutoScore blijft uit', async ({ page }) => {
+  page.on('pageerror', e => { throw e; });
+  await page.goto('/');
+  await page.fill('#wname', 'Testspeler');
+  await page.click('text=Let\'s play darts');
+  await page.click('.tabbar [data-go=more]');
+  await expect(page.getByTestId('autoscore-toggle')).toHaveCount(0);
+  const v = page.getByTestId('version');
+  for (let i = 0; i < 4; i++) await v.click();
+  await expect(page.getByTestId('autoscore-toggle')).toHaveCount(0);
+  await v.click();
+  await expect(page.getByTestId('autoscore-toggle')).toBeVisible();
+  await expect(page.getByTestId('autoscore-toggle')).not.toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('okkie.autoscore')))).toEqual({ unlocked: true });
+  // Gewone gegevens onaangeroerd.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('oche.data')).players.map(p => p.name))).toEqual(['Testspeler']);
+});

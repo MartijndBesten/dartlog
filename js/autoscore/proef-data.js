@@ -200,7 +200,7 @@ export function leesZip(u8) {
 // Gegevens voor de export: zonder adressen of toegangscodes (die horen alleen op dit toestel).
 export function exportGegevens(proef) {
   const kopie = JSON.parse(JSON.stringify(proef));
-  if (kopie.bron) { delete kopie.bron.url; delete kopie.bron.token; delete kopie.bron.deviceId; }
+  if (kopie.bron) { delete kopie.bron.url; delete kopie.bron.token; delete kopie.bron.deviceId; delete kopie.bron.host; }
   kopie.samenvatting = resultaten(proef);
   return kopie;
 }

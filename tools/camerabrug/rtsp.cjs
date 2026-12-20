@@ -4,7 +4,8 @@
 // HTTP-routes van Thuis. zijn weggelaten (die staan in brug.mjs).
 //
 // RtspSessie(ip, pad, poort, opEenheid(buf, rtpTijd, sleutel), opEinde(reden), opties) → { stop() }
-//   levert per beeld één H.264-toegangseenheid in Annex B (met startcodes); SPS/PPS zitten in de stroom.
+//   levert per beeld één H.264-toegangseenheid in Annex B (met startcodes). SPS/PPS zitten meestal in de stroom;
+//   staan ze alleen in de SDP (sprop-parameter-sets), dan worden ze vóór elk sleutelbeeld gezet.
 // peil(ip, poort, klaar({ ok, reden, ms }), ms) → bereikbaarheid via OPTIONS.
 // privéAdres(ip) → alleen 10/8, 172.16/12 en 192.168/16 (de brug is geen doorgeefluik naar internet).
 'use strict';
@@ -38,7 +39,7 @@ function RtspSessie(ip, pad, poort, opEenheid, opEinde, opties) {
   var basis = 'rtsp://' + ip + ':' + poort + '/' + pad;
   var sock = null, cseq = 0, wacht = null, rest = Buffer.alloc(0), speelt = false, sessie = null;
   var klaar = false, antwoordTimer = null, stilTimer = null, levenTimer = null, verbindTimer = null;
-  var stukken = [], eenheidTijd = null, eenheidGrootte = 0, sleutel = false, fu = null;
+  var stukken = [], eenheidTijd = null, eenheidGrootte = 0, sleutel = false, fu = null, heeftSps = false, heeftIdr = false, parameters = [];
   var START = Buffer.from([0, 0, 0, 1]);
 
   function einde(reden) {
@@ -66,15 +67,18 @@ function RtspSessie(ip, pad, poort, opEenheid, opEinde, opties) {
   // Beeld afronden: alles met dezelfde RTP-tijd hoort bij één beeld; de markeerbit sluit het af.
   function rondAf() {
     if (stukken.length) {
-      var buf = Buffer.concat(stukken, eenheidGrootte);
-      opEenheid(buf, eenheidTijd, sleutel);
+      var voor = heeftIdr && !heeftSps ? parameters.flatMap(function (p) { return [START, p]; }) : [];
+      var buf = Buffer.concat(voor.concat(stukken));
+      opEenheid(buf, eenheidTijd, sleutel || voor.length > 0);
     }
-    stukken = []; eenheidGrootte = 0; sleutel = false; eenheidTijd = null;
+    stukken = []; eenheidGrootte = 0; sleutel = false; heeftSps = false; heeftIdr = false; eenheidTijd = null;
   }
   function nal(data) {
     if (!data.length) { return; }
     var type = data[0] & 0x1f;
     if (type === 5 || type === 7) { sleutel = true; }
+    if (type === 7) { heeftSps = true; }
+    if (type === 5) { heeftIdr = true; }
     if (eenheidGrootte + data.length + 4 > MAX_EENHEID) { stukken = []; eenheidGrootte = 0; fu = null; return; }
     stukken.push(START, data); eenheidGrootte += 4 + data.length;
   }
@@ -104,14 +108,14 @@ function RtspSessie(ip, pad, poort, opEenheid, opEinde, opties) {
     if (marker) { rondAf(); }
   }
 
-  function verwerkAntwoord(tekst) {
+  function verwerkAntwoord(tekst, inhoud) {
     var regels = tekst.split('\r\n'), status = /^RTSP\/1\.0 (\d{3})/.exec(regels[0]), kop = {};
     regels.slice(1).forEach(function (r) { var i = r.indexOf(':'); if (i > 0) { kop[r.slice(0, i).trim().toLowerCase()] = r.slice(i + 1).trim(); } });
     if (!wacht || Number(kop.cseq) !== wacht.cseq) { return; }     // antwoord op GET_PARAMETER tijdens het spelen
     clearTimeout(antwoordTimer);
     var w = wacht; wacht = null;
     if (!status || status[1] !== '200') { einde(w.methode + ' geweigerd (' + (status ? status[1] : '?') + ')'); return; }
-    if (w.klaar) { w.klaar(kop); }
+    if (w.klaar) { w.klaar(kop, inhoud || ''); }
   }
 
   function data(stuk) {
@@ -135,8 +139,9 @@ function RtspSessie(ip, pad, poort, opEenheid, opEinde, opties) {
       var kopTekst = tekst.slice(0, eind), lengteM = /content-length:\s*(\d+)/i.exec(kopTekst);
       var body = lengteM ? Number(lengteM[1]) : 0;
       if (rest.length < eind + 4 + body) { return; }
+      var inhoud = rest.toString('utf8', eind + 4, eind + 4 + body);
       rest = rest.slice(eind + 4 + body);
-      if (kopTekst.indexOf('RTSP/1.0') === 0) { verwerkAntwoord(kopTekst); }
+      if (kopTekst.indexOf('RTSP/1.0') === 0) { verwerkAntwoord(kopTekst, inhoud); }
       else { /* verzoek van de server (zeldzaam): negeren */ }
     }
   }
@@ -151,7 +156,8 @@ function RtspSessie(ip, pad, poort, opEenheid, opEinde, opties) {
   sock.on('connect', function () {
     clearTimeout(verbindTimer);
     stuur('OPTIONS', '', function () {
-      stuur('DESCRIBE', 'Accept: application/sdp\r\n', function () {
+      stuur('DESCRIBE', 'Accept: application/sdp\r\n', function (kop, sdp) {
+        parameters = spropSets(sdp);
         stuur('SETUP', 'Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n', function (kop) {
           sessie = String(kop.session || '').split(';')[0];
           stuur('PLAY', sessie ? 'Session: ' + sessie + '\r\nRange: npt=0.000-\r\n' : '', function () {
@@ -167,6 +173,13 @@ function RtspSessie(ip, pad, poort, opEenheid, opEinde, opties) {
     });
   });
   return { stop: function () { einde('gestopt'); } };
+}
+
+// sprop-parameter-sets=<base64 SPS>,<base64 PPS> uit de SDP (zelfde regel als OkkieCamera.swift).
+function spropSets(sdp) {
+  var m = /sprop-parameter-sets=([^;\s]+)/.exec(sdp || '');
+  if (!m) { return []; }
+  return m[1].split(',').map(function (b) { return Buffer.from(b, 'base64'); }).filter(function (b) { return b.length > 0; });
 }
 
 // Bereikbaarheid: TCP-verbinding met poort 8554 en een OPTIONS-verzoek. 'weigert' = het toestel is er, maar de
@@ -199,4 +212,4 @@ function peil(ip, poort, klaar, ms, naar) {
 }
 
 
-module.exports = { RtspSessie: RtspSessie, peil: peil, privéAdres: privéAdres, RTSP_POORT: RTSP_POORT, PADEN: PADEN };
+module.exports = { RtspSessie: RtspSessie, peil: peil, spropSets: spropSets, privéAdres: privéAdres, RTSP_POORT: RTSP_POORT, PADEN: PADEN };

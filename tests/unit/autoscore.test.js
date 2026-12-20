@@ -165,3 +165,19 @@ test('instellingen: eigen sleutel, kalibratie per camera en bord', () => {
   t.board = 'bord-2';
   assert.equal(calibrationFor(t), null);
 });
+
+test('IP-camera rechtstreeks (iPhone-app): adresregels, eigen kalibratiesleutel, alleen in de app', async () => {
+  const { validCameraHost, appCameraAvailable } = await import('../../js/autoscore/app-camera.js');
+  for (const ok of ['192.168.1.40', '10.0.0.2', '172.16.5.9', '172.31.255.1']) assert.equal(validCameraHost(ok), true, ok);
+  for (const no of ['8.8.8.8', '172.32.0.1', '192.169.1.1', '127.0.0.1', 'localhost', 'camera.local', '192.168.1', '192.168.1.400', '']) assert.equal(validCameraHost(no), false, no);
+  assert.equal(appCameraAvailable(), false, 'niet in de browser of Node');
+  const { defaults, cameraKey, loadSettings } = await import('../../js/autoscore/settings.js');
+  const s = { ...defaults(), source: 'app', camera: { host: '192.168.1.40', port: 8554, stream: 'sub' } };
+  assert.equal(cameraKey(s), 'app:sub');
+  assert.notEqual(cameraKey({ ...s, source: 'brug' }), cameraKey(s), 'kalibraties van brug en app lopen niet door elkaar');
+  // Oude instellingen zonder camera-blok blijven werken.
+  const mem = new Map([['okkie.autoscore', JSON.stringify({ v: 1, enabled: true, source: 'toestel' })]]);
+  const l = loadSettings({ getItem: k => mem.get(k) ?? null });
+  assert.deepEqual(l.camera, { host: '', port: 8554, stream: 'main' });
+  assert.equal(l.enabled, true);
+});

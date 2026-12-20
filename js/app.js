@@ -337,7 +337,7 @@ function autoscoreSync() {
 function autoscoreSetting() {
   const s = asSettings();
   if (!s.unlocked && !s.enabled) return '';
-  const supported = !!navigator.mediaDevices?.getUserMedia || s.source === 'brug';
+  const supported = !!navigator.mediaDevices?.getUserMedia || s.source === 'brug' || s.source === 'app';
   return `<label class="setting"><span>Automatisch scoren met camera <small class="muted">(proef)</small></span><input type="checkbox" class="switch" data-input="autoscore" data-testid="autoscore-toggle" ${s.enabled ? 'checked' : ''}${supported ? '' : ' disabled'}></label>
     <p class="muted small setting-note">OKKIE herkent je pijlen met een camera en vult ze voor je in. Twijfelt OKKIE, dan vraagt hij het. Het beeld blijft op dit toestel. <a class="link" href="./autoscore.html" data-testid="autoscore-setup">Camera instellen</a></p>`;
 }
@@ -1243,7 +1243,7 @@ VIEWS.more = () => {
     </section>
     <section class="card about">
       ${logoSVG({ height: 34 })}
-      <p class="muted small">Versie ${APP_VERSION}. OKKIE komt van "oche" (spreek uit: okkie), de werplijn waar je achter staat bij darts. Geen account, geen reclame en geen aankopen in de app. Geen advertentie- of analysediensten van andere bedrijven; wel een eigen, anonieme dagteller (één seintje per dag, zonder ID). Zie okkiedarts.nl/privacy.</p>
+      <p class="muted small"><span data-act="version-tap" data-testid="version">Versie ${APP_VERSION}</span>. OKKIE komt van "oche" (spreek uit: okkie), de werplijn waar je achter staat bij darts. Geen account, geen reclame en geen aankopen in de app. Geen advertentie- of analysediensten van andere bedrijven; wel een eigen, anonieme dagteller (één seintje per dag, zonder ID). Zie okkiedarts.nl/privacy.</p>
       <p class="maker-line"><a class="maker" href="https://denckh.nl/" target="_blank" rel="noopener" aria-label="Ontwikkeld door Denckh (naar denckh.nl)"><span class="maker-role">Ontwikkeld door</span><img class="on-dark" src="./icons/denckh-logo-signature-light.svg" alt="Denckh" width="92" height="28"><img class="on-light" src="./icons/denckh-logo-signature.svg" alt="Denckh" width="92" height="28"></a></p>
     </section>
   </main>`;
@@ -2161,6 +2161,21 @@ const ACTIONS = {
       try { await navigator.share({ text }); closeModal(); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  },
+  // Verborgen: vijf keer snel op "Versie" tikken zet de proef AutoScore aan onder Instellingen (in de iPhone-app is
+  // er geen adresbalk om autoscore.html te openen). Zet AutoScore zelf niet aan; dat blijft een eigen keuze.
+  'version-tap': () => {
+    const now = Date.now();
+    ui.versionTaps = (now - (ui.versionTapAt || 0) < 1500 ? (ui.versionTaps || 0) : 0) + 1;
+    ui.versionTapAt = now;
+    if (ui.versionTaps < 5) return;
+    ui.versionTaps = 0;
+    const s = asSettings();
+    if (s.unlocked) { toast('AutoScore (proef) staat al bij Instellingen.'); return; }
+    s.unlocked = true;
+    try { localStorage.setItem(AS_KEY, JSON.stringify(s)); } catch { /* geen opslag */ }
+    toast('AutoScore (proef) staat nu bij Instellingen.');
+    render();
   },
   'speech-test': () => { SP.call180(); SP.say(chatty() ? 'Zo klinkt OKKIE. bij een honderdtachtig! En bij nul punten? Het bord hangt hier, hoor!' : 'Zo klinkt OKKIE. bij een honderdtachtig! Kom op!', { follow: true }); },
   'speech-mode': v => {

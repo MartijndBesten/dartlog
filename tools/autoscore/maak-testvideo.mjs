@@ -20,6 +20,7 @@ const OUT = arg('uit', '/tmp/autoscore-test');
 const TURNS = Number(arg('beurten', 2));
 const W = Number(arg('breed', 960)), H = Number(arg('hoog', 540)), FPS = Number(arg('fps', 8));
 const SEED = Number(arg('seed', 11));
+const KBPS = Number(arg('kbps', 1500));   // bitrate van de H.264-uitvoer
 const FIXED = arg('worpen', '');   // optioneel vaste doelen: "T20,S5,D16;..." (bordcoördinaten worden dan het midden van het vak)
 
 const deg = a => (a * Math.PI) / 180;
@@ -35,7 +36,7 @@ function ff(fmt, file, extra) {
 const FORMATS = new Set(arg('formaten', 'mjpeg,h264').split(','));
 const outs = [];
 if (FORMATS.has('mjpeg')) outs.push(ff('mjpeg', OUT + '.mjpeg', ['-f', 'mjpeg', '-q:v', '3']));
-if (FORMATS.has('h264')) outs.push(ff('h264', OUT + '.h264', ['-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-g', String(FPS * 2), '-bf', '0', '-tune', 'zerolatency', '-b:v', '1500k', '-f', 'h264']));
+if (FORMATS.has('h264')) outs.push(ff('h264', OUT + '.h264', ['-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-g', String(FPS * 2), '-bf', '0', '-tune', 'zerolatency', '-b:v', `${KBPS}k`, '-f', 'h264']));
 // Y4M (YUV 4:2:0, BT.601 volledig bereik) zelf schrijven: geen ffmpeg nodig.
 let y4m = null;
 if (FORMATS.has('y4m')) {
