@@ -43,6 +43,9 @@ export const SCENARIOS = [
   { id: 'wisselend-licht', label: 'Boven 45°, licht wisselt ±12% per beeld', cam: camAt(470, 45, 0, { fovH: 80 }), light: LIGHT_TOP, flicker: 0.12 },
   { id: 'zijlicht', label: 'Boven 45°, lamp links (lange schaduwen)', cam: camAt(470, 45, 0, { fovH: 80 }), light: [-900, -100, -500] },
   { id: 'groepje-t20', label: 'Boven 45°, alle pijlen in en rond T20 (afdekking)', cam: camAt(470, 45, 0, { fovH: 80 }), light: LIGHT_TOP, cluster: true },
+  { id: 'verstopt', label: 'Boven 45°, pijlen landen achter een eerdere pijl (punt deels verborgen)', cam: camAt(470, 45, 0, { fovH: 80 }), light: LIGHT_TOP, hide: true },
+  { id: 'tegelijk', label: 'Boven 45°, twee pijlen tussen twee stille momenten (snel gegooid)', cam: camAt(470, 45, 0, { fovH: 80 }), light: LIGHT_TOP, together: true },
+  { id: 'plafond-2k', label: 'Plafond, 40°, 90 cm, 2304×1296 (verwachte LSC-opstelling)', cam: camAt(900, 40, 0, { fovH: 90 }), light: LIGHT_TOP, size: [2304, 1296] },
   { id: 'substroom', label: 'Boven 45°, 640×360 (substroom)', cam: camAt(470, 45, 0, { fovH: 80 }), light: LIGHT_TOP, size: [640, 360] },
 ];
 
@@ -67,7 +70,7 @@ export function runScenario(sc, turns = TURNS, seed = 1) {
   const frame = (darts, extra = {}) => renderFrame(base, darts, { seed: fseed++, noise: sc.noise ?? 2.5, gain: (sc.gain ?? 1) * (1 + (sc.flicker ? (r() - 0.5) * 2 * sc.flicker : 0)), ...extra });
   const empty = frame([]);
   const cal = autoCalibrate(empty);
-  const res = { id: sc.id, label: sc.label, calibration: { ok: cal.ok, error: cal.error, points: cal.inliers }, darts: 0, correct: 0, missing: 0, extra: 0, asked: 0, silentWrong: 0, wrongAsked: 0, turns: 0, turnsCorrect: 0, removals: 0, removalsSeen: 0, ms: [], cats: {}, tipErr: [], confusion: [] };
+  const res = { id: sc.id, label: sc.label, calibration: { ok: cal.ok, error: cal.error, points: cal.inliers }, darts: 0, correct: 0, missing: 0, extra: 0, asked: 0, silentWrong: 0, wrongAsked: 0, turns: 0, turnsCorrect: 0, removals: 0, removalsSeen: 0, ms: [], cats: {}, tipErr: [], confusion: [], samples: [] };
   if (!cal.ok && !cal.model) { res.error = cal.reason; return res; }
   const model = cal.ok && !TRUTH ? cal.model : makeModel({ width: w, height: h, H: cam.H, k1: sc.cam.k1 || 0 });
   if (!cal.ok) res.calibration.fallback = 'grondwaarheid';
@@ -77,28 +80,48 @@ export function runScenario(sc, turns = TURNS, seed = 1) {
   for (let t = 0; t < turns; t++) {
     const darts = [];
     let turnOk = true;
+    const pending = [];
+    let prevTg = null;
     for (let k = 0; k < 3; k++) {
-      const tg = sc.cluster ? clusterTarget(r) : randomTarget(r);
+      let tg = sc.cluster ? clusterTarget(r) : randomTarget(r);
+      if (sc.hide && prevTg && r() < 0.75) {
+        // Achter de vorige pijl: verder van het voetpunt van de camera af, vlak achter de punt.
+        const f = det.pose.foot, dx = prevTg.x - f.x, dy = prevTg.y - f.y, n = Math.hypot(dx, dy) || 1, off = 8 + r() * 27, lat = (r() - 0.5) * 8;
+        const h2 = { x: prevTg.x + (dx / n) * off - (dy / n) * lat, y: prevTg.y + (dy / n) * off + (dx / n) * lat };
+        if (Math.hypot(h2.x, h2.y) < RINGS.dOut - 2) tg = h2;
+      }
+      prevTg = tg;
       const d = makeDart(tg.x, tg.y, r, { colorIndex: k });
       // Vliegende pijl / hand in beeld = beweging.
       det.process(frame(darts, { hand: { x: w * (0.3 + r() * 0.4), y: h * (0.3 + r() * 0.4), dx: 60, dy: 20, r: w * 0.03 } }));
       darts.push(d);
+      pending.push(tg);
+      if (sc.together && k === 0 && t % 2 === 0) { det.process(frame(darts)); continue; }   // te kort stil voor een analyse
       let evs = [];
       for (let f = 0; f < 3; f++) evs = evs.concat(det.process(frame(darts)));
       const dd = evs.filter(e => e.type === 'dart');
-      const truth = scoreAt(tg.x, tg.y);
-      const cat = category(truth);
-      res.cats[cat] ??= { n: 0, ok: 0 };
-      res.cats[cat].n++; res.darts++;
-      if (!dd.length) { res.missing++; turnOk = false; res.confusion.push([truth, '-']); continue; }
-      if (dd.length > 1) res.extra += dd.length - 1;
-      const got = dd[0];
-      res.ms.push(got.ms);
-      res.tipErr.push(Math.hypot(got.tip.x - tg.x, got.tip.y - tg.y));
-      const ok = got.code === truth;
-      const asked = got.confidence < ASK_BELOW;
-      if (asked) res.asked++;
-      if (ok) { res.correct++; res.cats[cat].ok++; } else { turnOk = false; res.confusion.push([truth, got.code, got.confidence]); if (asked) res.wrongAsked++; else res.silentWrong++; }
+      // Meldingen koppelen aan de werkelijke pijlen (dichtstbijzijnde punt).
+      const used = new Set();
+      for (const p of pending) {
+        const truth = scoreAt(p.x, p.y);
+        const cat = category(truth);
+        res.cats[cat] ??= { n: 0, ok: 0 };
+        res.cats[cat].n++; res.darts++;
+        let bi = -1, bd = Infinity;
+        dd.forEach((e, i) => { if (used.has(i)) return; const q = Math.hypot(e.tip.x - p.x, e.tip.y - p.y); if (q < bd) { bd = q; bi = i; } });
+        if (bi < 0) { res.missing++; turnOk = false; res.confusion.push([truth, '-']); continue; }
+        used.add(bi);
+        const got = dd[bi];
+        res.ms.push(got.ms);
+        res.tipErr.push(bd);
+        res.samples.push({ err: bd, sigma: got.sigma, wire: got.wire, conf: got.confidence, ok: got.code === truth, notes: got.notes });
+        const ok = got.code === truth;
+        const asked = got.confidence < ASK_BELOW;
+        if (asked) res.asked++;
+        if (ok) { res.correct++; res.cats[cat].ok++; } else { turnOk = false; res.confusion.push([truth, got.code, got.confidence, { truth: { x: +p.x.toFixed(1), y: +p.y.toFixed(1) }, tip: got.tip, notes: got.notes, alt: got.alternatives }]); if (asked) res.wrongAsked++; else res.silentWrong++; }
+      }
+      res.extra += dd.length - used.size;
+      pending.length = 0;
     }
     res.turns++; if (turnOk) res.turnsCorrect++;
     // Pijlen uittrekken: hand in beeld, daarna leeg bord.
@@ -137,14 +160,16 @@ export function summary(res) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const list = SCENARIOS.filter(s => !ONLY || ONLY.split(',').includes(s.id));
-  const out = [];
+  const out = [], allSamples = [];
   for (const sc of list) {
     const t = Date.now();
     const res = runScenario(sc);
     const s = summary(res);
-    out.push({ ...s, raw: { ...res, ms: undefined, tipErr: undefined } });
+    out.push({ ...s, raw: { ...res, ms: undefined, tipErr: undefined, samples: undefined } });
+    allSamples.push(...res.samples);
     console.log(`${sc.id.padEnd(16)} pijl ${s.perPijl.padStart(6)}  beurt ${s.perBeurt.padStart(6)}  D ${s.double.padEnd(6)} T ${s.triple.padEnd(6)} B ${s.bull.padEnd(5)} 25 ${s['25'].padEnd(5)} mis ${s.mis.padEnd(5)} gemist ${s.gemist} dubbel ${s.dubbel} gevraagd ${s.gevraagd} stil-fout ${s.foutZonderVraag} uit ${s.uittrekken} fout ${s.puntfoutMediaanMm}mm ${s.msMediaan}ms [${((Date.now() - t) / 1000).toFixed(0)}s] ${s.positie}`);
     if (res.confusion.length) console.log('   fout:', res.confusion.map(c => c.slice(0, 2).join('→') + (c[2] !== undefined ? `(${c[2]})` : '')).join(' '));
+    if (args.includes('--verbose')) for (const c of res.confusion) if (c[3]) console.log('     ', JSON.stringify(c[3]));
   }
-  if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ datum: new Date().toISOString(), beurten: TURNS, vraagDrempel: ASK_BELOW, resultaten: out }, null, 2));
+  if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ datum: new Date().toISOString(), beurten: TURNS, vraagDrempel: ASK_BELOW, resultaten: out, samples: allSamples }, null, 2));
 }

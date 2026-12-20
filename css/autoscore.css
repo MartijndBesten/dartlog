@@ -1,0 +1,61 @@
+/* OKKIE. AutoScore — diagnose/camerapositie en de AutoScore-onderdelen in de app. Bouwt op de variabelen van app.css. */
+.as-lab { background: var(--bg); color: var(--text); min-height: 100vh; }
+.as-wrap { max-width: 980px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 48px; display: grid; gap: 14px; }
+.as-head { display: flex; gap: 12px; align-items: center; }
+.as-head h1 { font-size: 1.35rem; margin: 0; }
+.as-sub { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+.as-back { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); color: var(--text); text-decoration: none; font-size: 1.6rem; flex: none; }
+.as-tag { font-size: .7rem; font-weight: 700; vertical-align: middle; padding: 2px 8px; border-radius: 99px; background: var(--surface2); color: var(--gold); }
+.as-card { background: var(--surface); border-radius: var(--r-lg); padding: 14px 16px; }
+.as-card h2 { font-size: 1rem; margin: 0 0 10px; }
+.as-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.as-field { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+.as-field.grow { flex: 1 1 240px; }
+.as-field select, .as-field input { font: inherit; font-size: .95rem; color: var(--text); background: var(--bg2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 9px 10px; min-height: 42px; }
+.as-btn { font: inherit; font-weight: 600; font-size: .92rem; border: 0; border-radius: var(--r-sm); padding: 10px 14px; min-height: 42px; background: var(--surface2); color: var(--text); cursor: pointer; }
+.as-btn.primary { background: var(--primary); color: var(--primary-ink); }
+.as-btn:disabled { opacity: .45; cursor: default; }
+.as-btn:focus-visible, .as-field select:focus-visible, .as-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.as-msg { margin: 8px 0 0; color: var(--muted); font-size: .88rem; min-height: 1.2em; }
+.as-msg.err { color: var(--red); }
+.as-hint { color: var(--muted); font-size: .82rem; margin: 8px 0 0; }
+.as-live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.as-toggles { display: flex; gap: 12px; font-size: .85rem; color: var(--muted); }
+.as-toggles input { accent-color: var(--accent); }
+.as-stage { position: relative; background: #000; border-radius: var(--r-md); overflow: hidden; aspect-ratio: 16 / 9; }
+.as-stage canvas { width: 100%; height: 100%; display: block; touch-action: none; object-fit: contain; }
+.as-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
+.as-advice { font-weight: 600; margin: 0 0 10px; }
+.as-metrics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.as-metrics li { background: var(--bg2); border-radius: var(--r-sm); padding: 10px 12px; display: grid; gap: 2px; border-left: 4px solid var(--line-strong); }
+.as-metrics li.goed { border-left-color: var(--lime); }
+.as-metrics li.matig { border-left-color: var(--gold); }
+.as-metrics li.slecht { border-left-color: var(--red); }
+.as-metrics b { font-size: .8rem; color: var(--muted); font-weight: 600; }
+.as-metrics span { font-size: .95rem; }
+.as-turn { display: grid; grid-template-columns: repeat(3, 1fr) 1.1fr; gap: 8px; margin-top: 12px; }
+.as-slot, .as-total { background: var(--bg2); border-radius: var(--r-md); padding: 12px 6px; text-align: center; font-size: 1.4rem; font-weight: 800; border: 2px solid transparent; }
+.as-slot.ask { border-color: var(--gold); }
+.as-total { display: grid; color: var(--accent); }
+.as-total small { font-size: .7rem; color: var(--muted); font-weight: 600; }
+.as-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .88rem; }
+.as-table th, .as-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.as-table th { color: var(--muted); font-weight: 600; font-size: .78rem; }
+.as-log { margin-top: 10px; font-size: .82rem; color: var(--muted); }
+.as-log ol { max-height: 220px; overflow: auto; padding-left: 20px; }
+
+/* --- In de app: AutoScore-paneel bij het spelen --- */
+.as-panel { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface); font-size: .88rem; }
+.as-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.as-dot.ok { background: var(--lime); }
+.as-dot.busy { background: var(--gold); }
+.as-dot.err { background: var(--red); }
+.as-panel .as-grow { flex: 1; color: var(--muted); }
+.as-panel button { font: inherit; font-size: .82rem; font-weight: 600; border: 0; border-radius: 99px; padding: 6px 12px; background: var(--surface2); color: var(--text); cursor: pointer; }
+.as-preview { position: relative; border-radius: var(--r-md); overflow: hidden; background: #000; margin-top: 8px; }
+.as-preview canvas { width: 100%; display: block; }
+.as-fix { display: grid; gap: 10px; }
+.as-fix-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.as-fix-opts button { font: inherit; font-size: 1.1rem; font-weight: 800; min-height: 54px; border-radius: var(--r-md); border: 0; background: var(--surface2); color: var(--text); cursor: pointer; }
+.as-fix-opts button.best { background: var(--primary); color: var(--primary-ink); }
+@media (prefers-reduced-motion: reduce) { .as-lab * { transition: none !important; animation: none !important; } }

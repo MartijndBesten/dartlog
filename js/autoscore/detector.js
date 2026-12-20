@@ -23,10 +23,14 @@ const DEFAULTS = {
   diffThreshold: 20,      // helderheidsverschil t.o.v. de referentie
   chromaThreshold: 0.07,  // verschil in kleurverhouding t.o.v. de referentie
   minDartArea: 70,        // mm² op het bordvlak: kleiner is ruis
-  maxDartArea: 26000,     // mm²: groter is geen losse pijl
+  maxDartArea: 14000,     // mm²: groter is geen losse pijl (hand, arm)
   removedArea: 900,       // mm²: zo weinig verschil met het lege bord = pijlen verwijderd
-  mergeGap: 22,           // mm: vlekken dichter bij elkaar horen bij dezelfde pijl
+  mergeGap: 22,           // mm: vlekken dichter bij elkaar horen bij dezelfde pijl (camera recht voor het bord)
+  touchGap: 5,            // mm: bij een schuine camera alleen bijna rakende vlekken direct samenvoegen
   roiRadius: 255,         // mm rond het midden (ook pijlen net naast het bord: mis)
+  maxPerAnalysis: 3,      // meer nieuwe pijlen in één stil moment (snel achter elkaar gegooid)
+  sigmaPx: 1.0,           // onzekerheid van de punt: sigmaPx × (mm per pixel) + sigmaMm
+  sigmaMm: 0.9,
 };
 
 export function createDetector(model, options = {}) {
@@ -65,10 +69,12 @@ export function createDetector(model, options = {}) {
   const changed = new Uint8Array(N), clean = new Uint8Array(N), labels = new Int32Array(N);
   const state = { hasPrev: false, hasRef: false, stable: 0, dirty: false, onBoard: 0, frames: 0, motion: 0, noise: 1.5 };
 
+  // frame: het hele camerabeeld, of alleen de ROI (frame.crop = { x, y } met x0/y0 van detector.roi): dat scheelt
+  // bij 2K-beelden veel kopiëren tussen camera, canvas en worker.
   function load(frame) {
-    const d = frame.data, fw = frame.width;
+    const d = frame.data, fw = frame.width, ox = frame.crop ? frame.crop.x : 0, oy = frame.crop ? frame.crop.y : 0;
     for (let j = 0; j < rh; j++) {
-      let s = ((y0 + j) * fw + x0) * 4, k = j * rw * 3;
+      let s = ((y0 + j - oy) * fw + x0 - ox) * 4, k = j * rw * 3;
       for (let i = 0; i < rw; i++, s += 4, k += 3) { raw[k] = d[s]; raw[k + 1] = d[s + 1]; raw[k + 2] = d[s + 2]; }
     }
     // Horizontaal en verticaal 3-tap gemiddelde (randen: zelf meetellen).
@@ -178,6 +184,7 @@ export function createDetector(model, options = {}) {
     return comps;
   }
 
+  const oblique = pose.fromImage && pose.angle >= 20;
   function groupComponents(comps) {
     const minPx = o.minDartArea / pxArea;
     const big = comps.filter(c => c.pix.length >= Math.max(4, minPx * 0.25));
@@ -186,7 +193,9 @@ export function createDetector(model, options = {}) {
     while (merged) {
       merged = false;
       for (let a = 0; a < groups.length && !merged; a++) for (let b = a + 1; b < groups.length && !merged; b++) {
-        const A = groups[a].box, B = groups[b].box, g = o.mergeGap;
+        // Bij een schuine camera alleen vlekken die bijna raken direct samenvoegen; de rest gaat via de lijn vanaf het
+        // voetpunt hieronder, zodat twee pijlen naast elkaar niet één pijl worden.
+        const A = groups[a].box, B = groups[b].box, g = oblique ? o.touchGap : o.mergeGap;
         if (A[0] - g <= B[2] && B[0] - g <= A[2] && A[1] - g <= B[3] && B[1] - g <= A[3]) {
           for (const p of groups[b].pix) groups[a].pix.push(p);
           groups[a].box = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])];
@@ -210,7 +219,7 @@ export function createDetector(model, options = {}) {
         }
         return { a0, amin: a0 + amin, amax: a0 + amax, rmin, rmax };
       };
-      const tol = (10 * Math.PI) / 180;
+      const tol = ((oblique ? 5 : 10) * Math.PI) / 180;
       merged = true;
       while (merged && groups.length > 1) {
         merged = false;
@@ -355,15 +364,59 @@ export function createDetector(model, options = {}) {
     return false;
   }
 
+  // Bordpunt → index in de ROI (of -1 buiten beeld).
+  function roiIndex(x, y) {
+    const p = model.toImage(x, y), i = Math.floor(p.x) - x0, j = Math.floor(p.y) - y0;
+    return i < 0 || j < 0 || i >= rw || j >= rh ? -1 : j * rw + i;
+  }
+  // Afdekking: eindigt de zichtbare streep tegen een eerdere pijl aan, dan kan de echte punt erachter liggen. Hoe ver?
+  // Langs de as van de nieuwe pijl doorlopen zolang de eerdere pijl de lijn bedekt. Het stuk daartussen is het
+  // onzekere interval: de punt ligt ergens tussen de zichtbare punt en het einde van de afdekking.
+  function hiddenInterval(tip) {
+    const ux = -tip.axis.x, uy = -tip.axis.y;          // richting punt (naar het voetpunt)
+    let covered = 0, last = 0;
+    for (let s = 0.5; s <= 70; s += 0.5) {
+      const k = roiIndex(tip.x + ux * s, tip.y + uy * s);
+      if (k < 0) break;
+      let hit = false;
+      const i = k % rw, j = (k / rw) | 0;
+      for (let dj = -2; dj <= 2 && !hit; dj++) for (let di = -2; di <= 2; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < rw && jj < rh && darts[jj * rw + ii]) { hit = true; break; } }
+      // Korte onderbrekingen mogen (dunne schacht, rand van het masker); aan het begin iets meer ruimte.
+      if (hit) { covered = s; last = s; } else if (s - last > (covered ? 4 : 5)) break;
+    }
+    return covered;
+  }
+
   function judge(group, tip) {
     const mm = mmPerPixel(model.Hinv, model.H, tip.x, tip.y);
-    const sigma = 1.0 * mm.worst + 0.9;
-    const s = scoreWithAlternatives(tip.x, tip.y, sigma);
+    const sigma = o.sigmaPx * mm.worst + o.sigmaMm;
+    let s = scoreWithAlternatives(tip.x, tip.y, sigma);
     let quality = 1;
     const notes = [];
     if (tip.elong < 2.2) { quality *= 0.75; notes.push('vorm'); }
     if (tip.length < 10) { quality *= 0.7; notes.push('kort'); }
-    if (touchesDarts(tip.tipPix)) { quality *= 0.55; notes.push('afgedekt'); }
+    if (touchesDarts(tip.tipPix)) {
+      notes.push('afgedekt');
+      const hid = hiddenInterval(tip);
+      if (hid > 1) {
+        // Alle mogelijke posities in het afgedekte stuk scoren; de betrouwbaarheid is het deel dat dezelfde score geeft.
+        const ux = -tip.axis.x, uy = -tip.axis.y, votes = new Map(), extra = new Map();
+        let n = 0, confSum = 0;
+        for (let t = 0; t <= hid + 1e-9; t += 0.5) {
+          const q = scoreWithAlternatives(tip.x + ux * t, tip.y + uy * t, sigma);
+          votes.set(q.code, (votes.get(q.code) || 0) + 1);
+          q.alternatives.forEach((a, i) => extra.set(a, (extra.get(a) || 0) + 1 / (i + 2)));
+          confSum += q.confidence; n++;
+        }
+        const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
+        const top = ranked[0][0];
+        const alts = ranked.slice(1).map(e => e[0]);
+        for (const [a] of [...extra.entries()].sort((a, b) => b[1] - a[1])) if (a !== top && !alts.includes(a)) alts.push(a);
+        s = { ...s, code: top, confidence: (ranked[0][1] / n) * (confSum / n), alternatives: alts };
+        notes.push('verborgen ' + hid.toFixed(0) + ' mm');
+        quality *= 0.9;
+      } else quality *= 0.8;
+    }
     if (Math.hypot(tip.x, tip.y) > BOARD_RADIUS - 5) { quality *= 0.6; notes.push('rand'); }
     return { ...s, confidence: +(s.confidence * quality).toFixed(3), sigma, notes };
   }
@@ -372,10 +425,17 @@ export function createDetector(model, options = {}) {
 
   // Hoofdingang: verwerk één beeld (hele cameraframe op de resolutie van het model). Geeft gebeurtenissen.
   function process(frame, now = Date.now()) {
-    if (frame.width !== W || frame.height !== H) throw new Error('Beeldgrootte past niet bij de kalibratie');
+    if (frame.crop ? frame.crop.x > x0 || frame.crop.y > y0 || frame.crop.x + frame.width < x0 + rw || frame.crop.y + frame.height < y0 + rh : frame.width !== W || frame.height !== H) throw new Error('Beeldgrootte past niet bij de kalibratie');
     const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
     load(frame);
     const events = [];
+    // Precies hetzelfde beeld als het vorige (de bron leverde geen nieuw beeld): niets doen. Echte camerabeelden
+    // verschillen altijd een beetje door ruis.
+    if (state.hasPrev) {
+      let same = true;
+      for (let k = 0; k < N; k += 97) if (L[k] !== prevL[k]) { same = false; break; }
+      if (same) return events;
+    }
     state.frames++;
     if (state.hasPrev) {
       state.motion = motionLevel();
@@ -426,10 +486,20 @@ export function createDetector(model, options = {}) {
     const found = [];
     // Eén pijl per stil moment: tussen twee worpen ligt altijd beweging. Kleinere losse vlekken (restschaduw,
     // trillende flight) worden niet als extra pijl geteld; dubbel tellen is erger dan één keer vragen.
-    for (const g of groups.sort((a, b) => b.pix.length - a.pix.length).slice(0, o.maxPerAnalysis || 1)) {
+    // Meer dan één nieuwe vlek: de grootste is de pijl. Een volgende vlek telt alleen als tweede pijl als hij er zelf
+    // duidelijk uitziet als een pijl (lang, smal, niet veel kleiner); anders is het restschaduw of een trillende flight.
+    const sorted = groups.sort((a, b) => b.pix.length - a.pix.length);
+    let firstArea = 0;
+    for (const g of sorted.slice(0, o.maxPerAnalysis || 1)) {
       if (g.pix.length * pxArea > o.maxDartArea) continue;
       const tip = locateTip(g);
+      // Grote, gedrongen vlek: een hand of arm die even stil bij het bord is (pijlen uittrekken), geen pijl.
+      if (g.pix.length * pxArea > 6000 && tip.elong < 2.5) continue;
+      if (found.length) {
+        if (g.pix.length < 0.45 * firstArea || tip.elong < 3 || tip.length < 25) continue;
+      } else firstArea = g.pix.length;
       const j = judge(g, tip);
+      if (found.length) { j.notes.push('tegelijk'); j.confidence = +(j.confidence * 0.85).toFixed(3); }
       const img = model.toImage(tip.x, tip.y);
       found.push({ debug: options.debug ? { refine: dbg.refine, tip0: tip.refined, pix: g.pix.length, box: g.box.map(v => Math.round(v)), groups: groups.map(x => [x.pix.length, x.box.map(v => Math.round(v))]) } : undefined, type: 'dart', code: j.code, confidence: j.confidence, alternatives: j.alternatives.slice(0, 4), wire: +j.wire.toFixed(2), sigma: +j.sigma.toFixed(2), notes: j.notes, tip: { x: +tip.x.toFixed(2), y: +tip.y.toFixed(2) }, image: { x: img.x, y: img.y }, ms: Math.round(ms), at: now });
       for (const p of g.pix) darts[p] = 1;

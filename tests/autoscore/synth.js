@@ -168,7 +168,9 @@ function put(img, W, u, v, color, alpha, mode, factor) {
 }
 
 // Eén beeld: achtergrond + schaduwen + pijlen (+ optioneel een hand) + ruis en lichtsterkte. Geeft RGBA zoals ImageData.
-export function renderFrame(base, darts, { seed = 1, noise = 2.5, gain = 1, hand = null, shadow = 0.6 } = {}) {
+// Licht: gain (helderheid), tint [r,g,b] (kleurzweem, bv. warm LED-licht), gamma, gradient (lichtval van boven naar
+// onder: 0 = gelijkmatig, 0.5 = onderkant half zo licht), glare { x, y, r, k } (fel licht in beeld, overstraling).
+export function renderFrame(base, darts, { seed = 1, noise = 2.5, gain = 1, hand = null, shadow = 0.6, tint = null, gamma = 1, gradient = 0, glare = null } = {}) {
   const { cam, light } = base;
   const W = cam.width, Hh = cam.height;
   const img = new Float32Array(base.rgb);
@@ -188,10 +190,16 @@ export function renderFrame(base, darts, { seed = 1, noise = 2.5, gain = 1, hand
   if (hand) fillCapsule(img, W, Hh, { x: hand.x, y: hand.y }, { x: hand.x + hand.dx, y: hand.y + hand.dy }, hand.r, [205, 160, 130]);
   const out = new Uint8ClampedArray(W * Hh * 4);
   const r = rng(seed);
+  const tr = tint ? tint[0] : 1, tg = tint ? tint[1] : 1, tb = tint ? tint[2] : 1;
+  const tone = gamma === 1 ? v => v : v => 255 * Math.pow(Math.max(0, v) / 255, 1 / gamma);
   for (let i = 0, j = 0; i < img.length; i += 3, j += 4) {
-    out[j] = img[i] * gain + gauss(r) * noise;
-    out[j + 1] = img[i + 1] * gain + gauss(r) * noise;
-    out[j + 2] = img[i + 2] * gain + gauss(r) * noise;
+    const p = i / 3, y = Math.floor(p / W), x = p - y * W;
+    let g = gain * (1 - gradient * (y / Hh));
+    let add = 0;
+    if (glare) { const d = Math.hypot(x - glare.x, y - glare.y); add = 255 * glare.k * Math.exp(-((d / glare.r) ** 2)); }
+    out[j] = tone(img[i] * g * tr + add) + gauss(r) * noise;
+    out[j + 1] = tone(img[i + 1] * g * tg + add) + gauss(r) * noise;
+    out[j + 2] = tone(img[i + 2] * g * tb + add) + gauss(r) * noise;
     out[j + 3] = 255;
   }
   return { data: out, width: W, height: Hh };
