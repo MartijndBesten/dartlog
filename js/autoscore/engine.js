@@ -29,7 +29,7 @@ export function createEngine({ useWorker = true } = {}) {
 // Beeld uit een bron (video, VideoFrame, ImageBitmap, canvas) als RGBA, eventueel alleen een uitsnede.
 // Hergebruikt één canvas; geeft { data, width, height, crop? } terug, klaar om naar de worker te sturen.
 // Met een werkgebied (region) wordt alleen dat stuk getekend en uitgelezen: bij een 2K-camera scheelt dat per beeld
-// het kopiëren van het hele beeld (minder rekenwerk, warmte en accu op de telefoon). Zelfde pixels als voorheen.
+// het uitlezen en doorsturen van het hele beeld (minder rekenwerk, warmte en accu op de telefoon). Zelfde pixels als voorheen.
 export function createGrabber() {
   let canvas = null, ctx = null;
   const size = (w, h) => {
@@ -44,7 +44,9 @@ export function createGrabber() {
       const x = Math.max(0, Math.min(width - 1, Math.round(region.x))), y = Math.max(0, Math.min(height - 1, Math.round(region.y)));
       const w = Math.max(1, Math.min(width - x, Math.round(region.w))), h = Math.max(1, Math.min(height - y, Math.round(region.h)));
       size(w, h);
-      ctx.drawImage(source, x, y, w, h, 0, 0, w, h);
+      // Bewust geen bronrechthoek (9 argumenten): WebKit leest die bij een VideoFrame anders uit dan Chromium
+      // (iOS-zelftest: pijlen op verkeerde plekken). Het hele beeld verschoven tekenen; het canvas knipt het werkgebied.
+      ctx.drawImage(source, -x, -y, width, height);
       const img = ctx.getImageData(0, 0, w, h);
       return { data: img.data, width: w, height: h, crop: { x, y } };
     }

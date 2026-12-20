@@ -181,3 +181,43 @@ test('IP-camera rechtstreeks (iPhone-app): adresregels, eigen kalibratiesleutel,
   assert.deepEqual(l.camera, { host: '', port: 8554, stream: 'main' });
   assert.equal(l.enabled, true);
 });
+
+test('grabber: werkgebied geeft dezelfde pixels als het hele beeld en tekent zonder bronrechthoek (WebKit)', async () => {
+  const { createGrabber } = await import('../../js/autoscore/engine.js');
+  const W = 40, H = 30, src = new Uint8ClampedArray(W * H * 4).map((_, i) => (i * 37) % 251);
+  const calls = [];
+  // Minimaal software-canvas: alleen tekenen op gehele posities zonder schaal (zoals de grabber het doet).
+  globalThis.OffscreenCanvas = class {
+    constructor(w, h) { this.width = w; this.height = h; }
+    getContext() {
+      const cv = this;
+      return {
+        drawImage(s, ...a) {
+          calls.push(a.length);
+          assert.equal(a.length, 4, 'alleen drawImage(bron, x, y, b, h)');
+          const [dx, dy, dw, dh] = a; assert.equal(dw, W); assert.equal(dh, H);
+          cv.px = new Uint8ClampedArray(cv.width * cv.height * 4);
+          for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
+            const sx = x - dx, sy = y - dy; if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+            for (let c = 0; c < 4; c++) cv.px[(y * cv.width + x) * 4 + c] = s[(sy * W + sx) * 4 + c];
+          }
+        },
+        getImageData(x, y, w, h) {
+          const out = new Uint8ClampedArray(w * h * 4);
+          for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 4; c++) out[(j * w + i) * 4 + c] = cv.px[((y + j) * cv.width + x + i) * 4 + c];
+          return { data: out, width: w, height: h };
+        },
+      };
+    }
+  };
+  try {
+    const grab = createGrabber();
+    const full = grab(src, W, H);
+    const part = grab(src, W, H, { x: 7.2, y: 4, w: 20, h: 50 });
+    assert.deepEqual(part.crop, { x: 7, y: 4 });
+    assert.equal(part.width, 20); assert.equal(part.height, 26);
+    for (let j = 0; j < part.height; j++) for (let i = 0; i < part.width; i++) for (let c = 0; c < 4; c++)
+      assert.equal(part.data[(j * part.width + i) * 4 + c], full.data[((j + 4) * W + i + 7) * 4 + c]);
+    assert.deepEqual(calls, [4, 4]);
+  } finally { delete globalThis.OffscreenCanvas; }
+});
