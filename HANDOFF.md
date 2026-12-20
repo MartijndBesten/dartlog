@@ -1,5 +1,24 @@
 # Overdracht OKKIE.
 
+## AutoScore: automatisch scoren met een camera (proef, 20 december 2026, opdracht eigenaar)
+- **Status:** in ontwikkeling op branch `claude/autoscore-dartherkenning` (draft-PR). **Niet gepubliceerd** en niet
+  naar `main`: eerst moet de herkenning met de echte camera voldoende betrouwbaar zijn (besluit eigenaar).
+- **Wat staat er:** herkenningsmotor (`js/autoscore/`), camerabrug voor de LSC-camera (`tools/camerabrug/`),
+  diagnose- en instelpagina `autoscore.html` (meetlat camerapositie, kalibratie, inslagpunten met betrouwbaarheid,
+  logboek), koppeling in de app (paneel, keuzevenster, *Wijzig*, *mis?* na uittrekken). Standaard uit; het schuifje
+  in Instellingen verschijnt pas na het openen van `autoscore.html`. Zonder AutoScore wordt er niets extra geladen.
+- **Getest (synthetisch, zie `docs/autoscore/TESTRESULTATEN.md`):** unit 234/234; Playwright volledig 312 geslaagd,
+  57 bewust overgeslagen, 0 mislukt (waarvan AutoScore 16, plus 2 overgeslagen: nep-webcam alleen desktop); volledige keten nep-webcam → kalibratie → herkenning → scoretraining in Chromium: 6/6 pijlen
+  goed in de stand, 3 gevraagd (juiste antwoord stond er telkens bij), 0 stil fout. Echte foto's: alleen kalibratie
+  (4/4 goed). **Nog geen test met de echte camera.**
+- **Open:** `docs/autoscore/VRAGEN.md` V1 (fysiek: hoogte boven het bord, de enige handeling die nu gevraagd wordt),
+  V2–V4 daarna.
+- **Volgende stap:** na V1 de camera tijdelijk ophangen, met de meetlat de positie bepalen, een echte testsessie
+  opnemen (logboek-export) en daarop σ/vraagdrempel afstellen. Daarna pas de beugel ontwerpen (`BEUGEL.md`).
+- **Bouwstenenbibliotheek (workbench):** beoordeeld; de camerabrug (RTSP → browser met WebCodecs, zonder
+  dependencies) wordt een kaart zodra hij met de echte camera bewezen is. Nu nog niet toegevoegd.
+- **Volgende actor:** eigenaar (V1), daarna AI.
+
 ## Bezoekersteller in de webapp (16 november 2026, opdracht Martijn)
 - `tools/build-app-site.mjs` zet `<script defer src="https://dashboard.denckh.nl/s.js" data-brand="okkie">` in de head
   van `dist-app/index.html` (alleen live-build). iPhone-/Android-build, bronpagina's en subpagina's blijven zonder.

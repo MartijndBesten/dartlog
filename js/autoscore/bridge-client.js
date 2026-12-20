@@ -48,6 +48,9 @@ export function createUnitParser(onUnit) {
 
 export async function openBridgeCamera({ url, token, stream = 'main' }, { onStatus = () => {}, fetchImpl = globalThis.fetch } = {}) {
   if (!url) throw new Error('Vul het adres van de camerabrug in.');
+  // WebCodecs bestaat alleen in een beveiligde context (https of localhost). Een pagina via http://<ip-van-de-brug>
+  // op een telefoon is dat niet: open OKKIE. dan op de computer van de brug zelf (http://localhost:8787).
+  if (globalThis.isSecureContext === false) throw new Error('Het camerabeeld van de brug werkt alleen via https of op de computer van de brug zelf (http://localhost:8787). Op een telefoon: gebruik de camera van de telefoon.');
   if (typeof VideoDecoder === 'undefined') throw new Error('Deze browser kan het camerabeeld niet zelf decoderen (WebCodecs ontbreekt). Gebruik een recente Chrome, Edge of Safari.');
   const base = url.replace(/\/+$/, '');
   const q = `code=${encodeURIComponent(token || '')}`;

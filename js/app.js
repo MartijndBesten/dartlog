@@ -303,6 +303,43 @@ function render() {
   bindTurnCharts($('#app'));
   const auto = $('#app [autofocus]');
   if (auto && !matchMedia('(pointer: coarse)').matches) auto.focus();
+  autoscoreSync();
+}
+
+// ---------- AutoScore (proef): pijlen herkennen met een camera ----------
+// Alleen als de speler het zelf aanzette (instelling op dit toestel, sleutel okkie.autoscore). Dan pas wordt de
+// code geladen; zonder camera verandert er niets. Herkende pijlen gaan via addDart, net als een tik.
+const AS_KEY = 'okkie.autoscore';
+let AS = null, asLoading = false;
+function asSettings() { try { return JSON.parse(localStorage.getItem(AS_KEY) || '{}') || {}; } catch { return {}; } }
+const AS_VIEWS = new Set(['play-score', 'play-clock', 'play-match', 'play-c121', 'play-clockv']);
+function asCanAuto() {
+  if (!AS_VIEWS.has(ui.view) || ui.edit || !$('#modal').hidden) return false;
+  if (ui.view === 'play-match') return !!data.active.match && data.active.match.settings?.entry !== 'total';
+  if (DRILL_VIEWS.has(ui.view)) return !!data.active.drill;
+  return !!data.active.training;
+}
+function asPending() {
+  if (ui.view === 'play-match') return data.active.match?.pending?.length || 0;
+  if (DRILL_VIEWS.has(ui.view)) return data.active.drill?.pending?.length || 0;
+  return data.active.training?.pending?.length || 0;
+}
+function autoscoreSync() {
+  if (AS) return AS.sync();
+  if (asLoading || asSettings().enabled !== true || !AS_VIEWS.has(ui.view)) return;
+  asLoading = true;
+  if (!document.querySelector('link[data-autoscore]')) document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="css/autoscore.css" data-autoscore>');
+  import('./autoscore/in-app.js').then(m => {
+    AS = m.createAutoScore({ addDart: code => addDart(code, { auto: true }), undo, canAuto: asCanAuto, pending: asPending, toast });
+    AS.sync();
+  }).catch(() => toast('Automatisch scoren kon niet starten.')).finally(() => { asLoading = false; });
+}
+function autoscoreSetting() {
+  const s = asSettings();
+  if (!s.unlocked && !s.enabled) return '';
+  const supported = !!navigator.mediaDevices?.getUserMedia || s.source === 'brug';
+  return `<label class="setting"><span>Automatisch scoren met camera <small class="muted">(proef)</small></span><input type="checkbox" class="switch" data-input="autoscore" data-testid="autoscore-toggle" ${s.enabled ? 'checked' : ''}${supported ? '' : ' disabled'}></label>
+    <p class="muted small setting-note">OKKIE herkent je pijlen met een camera en vult ze voor je in. Twijfelt OKKIE, dan vraagt hij het. Het beeld blijft op dit toestel. <a class="link" href="./autoscore.html" data-testid="autoscore-setup">Camera instellen</a></p>`;
 }
 
 function tabOf(view) {
@@ -1201,6 +1238,7 @@ VIEWS.more = () => {
         ${data.settings.speech ? `<div class="chips small speech-mode" role="group" aria-label="Hoeveel praat de stem?">${[['veel', 'Veel, met grapjes'], ['rustig', 'Alleen hoogtepunten']].map(([k, l]) => `<button class="chip ${(chatty() ? 'veel' : 'rustig') === k ? 'on' : ''}" data-act="speech-mode" data-arg="${k}" aria-pressed="${(chatty() ? 'veel' : 'rustig') === k}">${l}</button>`).join('')}</div>` : ''}
         <p class="muted small setting-note" data-testid="speech-note">${!data.settings.speech || chatty() ? 'Een enthousiaste stem die je aanmoedigt tijdens het gooien, bij elke 100+ en 180, met finish-calls bij een wedstrijd en af en toe een grapje.' : 'Alleen bij een persoonlijk record, je eerste 100+, elke 180 en een mooie finish.'} Gebruikt de stem van je telefoon. Hoor je niets op een iPhone? Zet de stil-schakelaar aan de zijkant uit en het volume omhoog.${data.settings.speech ? ' <button class="link" data-act="speech-test">Laat horen</button>' : ''}</p>`
         : '<p class="muted small setting-note">Gesproken aanmoedigingen werken niet in deze browser.</p>'}
+      ${autoscoreSetting()}
       <div class="setting"><span>Thema</span><div class="chips small"><button class="chip ${data.settings.theme === 'dark' ? 'on' : ''}" data-act="theme" data-arg="dark">Donker</button><button class="chip ${data.settings.theme === 'light' ? 'on' : ''}" data-act="theme" data-arg="light">Licht</button></div></div>
     </section>
     <section class="card about">
@@ -1578,10 +1616,11 @@ function finishActiveTraining(showResult = true) {
   }
 }
 
-function addDart(code) {
+function addDart(code, { auto = false } = {}) {
   const t = performance.now();
-  // Spook-tik (zelfde toets twee keer binnen 35 ms) negeren; sneller kan niemand echt tikken.
-  if (code === ui.lastCode && t - ui.lastTap < 35) return;
+  // Spook-tik (zelfde toets twee keer binnen 35 ms) negeren; sneller kan niemand echt tikken. Niet voor pijlen van
+  // de camera: twee gelijke pijlen kunnen in één beeld tegelijk herkend worden.
+  if (!auto && code === ui.lastCode && t - ui.lastTap < 35) return;
   ui.lastTap = t;
   ui.lastCode = code;
   haptic(8);
@@ -2565,6 +2604,12 @@ document.addEventListener('change', e => {
     data.settings[el.dataset.arg] = el.checked; save();
     // Direct na de tik iets zeggen: zo hoor je dat het werkt (en mag de iPhone daarna ook spreken).
     if (el.dataset.arg === 'speech') { if (el.checked) SP.say('Aanmoedigingen staan aan! Kom op, gooien!'); render(); }
+  }
+  if (el.dataset.input === 'autoscore') {
+    const s = asSettings();
+    s.enabled = el.checked;
+    try { localStorage.setItem(AS_KEY, JSON.stringify(s)); } catch { /* geen opslag */ }
+    if (el.checked && !Object.keys(s.calibrations || {}).length) toast('Stel eerst de camera in (onder dit schuifje).');
   }
   if (el.dataset.input === 'stat-pref') {
     if (SV.setStat(data.settings, ui.prefPlayer, el.dataset.scope, el.dataset.arg, el.checked)) { save(); render(); }

@@ -3,12 +3,14 @@
 //   <uit>.mjpeg  — voor Chromium: --use-file-for-fake-video-capture (nep-webcam, ook in Playwright)
 //   <uit>.h264   — H.264 Annex B, zoals een IP-camera die levert (voor de camerabrug en de nep-RTSP-camera)
 //   <uit>.json   — de werkelijke scores per worp (grondwaarheid)
+//   <uit>.y4m    — alleen met --formaten y4m (of mjpeg,h264,y4m): ruwe YUV, zonder ffmpeg; de betrouwbaarste
+//                  nep-webcam voor Chromium (gebruikt door tests/e2e/autoscore-keten.spec.js)
 //
 //   node tools/autoscore/maak-testvideo.mjs --uit /tmp/autoscore-test --beurten 2 --breed 960 --hoog 540 --fps 8
 //
-// Vereist ffmpeg in het pad. De beelden zijn gerenderd, geen camerabeelden.
+// mjpeg en h264 vereisen ffmpeg in het pad; y4m niet. De beelden zijn gerenderd, geen camerabeelden.
 import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, createWriteStream } from 'node:fs';
 import { makeCamera, renderBoard, renderFrame, makeDart, rng, randomTarget } from '../../tests/autoscore/synth.js';
 import { scoreAt } from '../../js/autoscore/geometry.js';
 
@@ -30,10 +32,29 @@ function ff(fmt, file, extra) {
   const p = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', ...extra, file], { stdio: ['pipe', 'inherit', 'inherit'] });
   return p;
 }
-const outs = [
-  ff('mjpeg', OUT + '.mjpeg', ['-f', 'mjpeg', '-q:v', '3']),
-  ff('h264', OUT + '.h264', ['-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-g', String(FPS * 2), '-bf', '0', '-tune', 'zerolatency', '-b:v', '1500k', '-f', 'h264']),
-];
+const FORMATS = new Set(arg('formaten', 'mjpeg,h264').split(','));
+const outs = [];
+if (FORMATS.has('mjpeg')) outs.push(ff('mjpeg', OUT + '.mjpeg', ['-f', 'mjpeg', '-q:v', '3']));
+if (FORMATS.has('h264')) outs.push(ff('h264', OUT + '.h264', ['-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-g', String(FPS * 2), '-bf', '0', '-tune', 'zerolatency', '-b:v', '1500k', '-f', 'h264']));
+// Y4M (YUV 4:2:0, BT.601 volledig bereik) zelf schrijven: geen ffmpeg nodig.
+let y4m = null;
+if (FORMATS.has('y4m')) {
+  if (W % 2 || H % 2) throw new Error('y4m: breedte en hoogte moeten even zijn');
+  y4m = createWriteStream(OUT + '.y4m');
+  y4m.write(`YUV4MPEG2 W${W} H${H} F${FPS}:1 Ip A1:1 C420jpeg\n`);
+}
+function toY4m(rgb) {
+  const Y = Buffer.alloc(W * H), U = Buffer.alloc((W / 2) * (H / 2)), V = Buffer.alloc((W / 2) * (H / 2));
+  for (let i = 0, j = 0; i < W * H; i++, j += 3) Y[i] = Math.max(0, Math.min(255, Math.round(0.299 * rgb[j] + 0.587 * rgb[j + 1] + 0.114 * rgb[j + 2])));
+  for (let y = 0; y < H / 2; y++) for (let x = 0; x < W / 2; x++) {
+    let r = 0, g = 0, b = 0;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const j = ((2 * y + dy) * W + 2 * x + dx) * 3; r += rgb[j]; g += rgb[j + 1]; b += rgb[j + 2]; }
+    r /= 4; g /= 4; b /= 4;
+    U[y * (W / 2) + x] = Math.max(0, Math.min(255, Math.round(128 - 0.168736 * r - 0.331264 * g + 0.5 * b)));
+    V[y * (W / 2) + x] = Math.max(0, Math.min(255, Math.round(128 + 0.5 * r - 0.418688 * g - 0.081312 * b)));
+  }
+  return Buffer.concat([Buffer.from('FRAME\n'), Y, U, V]);
+}
 let n = 0;
 // Elk beeld apart gerenderd (eigen ruis), zoals bij een echte camera: twee beelden zijn nooit precies gelijk.
 async function push(make, count = 1) {
@@ -42,6 +63,7 @@ async function push(make, count = 1) {
     const rgb = Buffer.alloc(W * H * 3);
     for (let i = 0, j = 0; i < frame.data.length; i += 4, j += 3) { rgb[j] = frame.data[i]; rgb[j + 1] = frame.data[i + 1]; rgb[j + 2] = frame.data[i + 2]; }
     for (const o of outs) if (!o.stdin.write(rgb)) await new Promise(res => o.stdin.once('drain', res));
+    if (y4m && !y4m.write(toY4m(rgb))) await new Promise(res => y4m.once('drain', res));
     n++;
   }
 }
@@ -67,6 +89,7 @@ for (let t = 0; t < TURNS; t++) {
 }
 for (const o of outs) o.stdin.end();
 await Promise.all(outs.map(o => new Promise(res => o.on('close', res))));
+if (y4m) await new Promise(res => y4m.end(res));
 truth.beelden = n;
 writeFileSync(OUT + '.json', JSON.stringify(truth, null, 2));
-console.log(`${n} beelden, ${(n / FPS).toFixed(1)} s → ${OUT}.mjpeg / .h264 / .json`);
+console.log(`${n} beelden, ${(n / FPS).toFixed(1)} s → ${OUT}: ${[...FORMATS, 'json'].join(', ')}`);

@@ -59,3 +59,13 @@
 .as-fix-opts button { font: inherit; font-size: 1.1rem; font-weight: 800; min-height: 54px; border-radius: var(--r-md); border: 0; background: var(--surface2); color: var(--text); cursor: pointer; }
 .as-fix-opts button.best { background: var(--primary); color: var(--primary-ink); }
 @media (prefers-reduced-motion: reduce) { .as-lab * { transition: none !important; animation: none !important; } }
+
+/* Paneel op het speelscherm en keuzevenster onderin (boven het toetsenbord) */
+.play .as-panel { margin: 6px 12px 0; padding: 6px 10px; min-height: 36px; }
+.as-panel .as-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-sheet { position: fixed; inset: auto 0 0 0; z-index: 60; padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
+.as-sheet-card { max-width: 560px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); padding: 14px 16px 12px; box-shadow: 0 -8px 30px rgba(0, 0, 0, .35); display: grid; gap: 8px; }
+.as-q { margin: 0; font-weight: 800; font-size: 1.05rem; }
+.as-sheet .as-sub { margin: 0; color: var(--muted); font-size: .88rem; }
+.as-link { font: inherit; font-size: .9rem; background: none; border: 0; color: var(--accent); padding: 8px; cursor: pointer; justify-self: center; }
+.as-fix-opts button:focus-visible, .as-link:focus-visible, .as-panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

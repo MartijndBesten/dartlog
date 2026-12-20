@@ -10,6 +10,8 @@ import { points as dartValue } from '../logic.js';
 
 const $ = id => document.getElementById(id);
 const settings = loadSettings();
+// Wie deze pagina opent, krijgt in OKKIE. (Meer → Instellingen) het schuifje "Automatisch scoren met camera".
+if (!settings.unlocked) { settings.unlocked = true; saveSettings(settings); }
 const engine = createEngine();
 const grab = createGrabber();
 const canvas = $('as-canvas'), ctx = canvas.getContext('2d');

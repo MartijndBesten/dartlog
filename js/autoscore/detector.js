@@ -14,7 +14,7 @@
 // 5. Wordt het bord weer (bijna) gelijk aan het lege bord, dan zijn de pijlen verwijderd.
 // Geen DOM: werkt op { data: RGBA, width, height } en is in Node te testen.
 import { cameraPose, mmPerPixel } from './homography.js';
-import { scoreWithAlternatives, BOARD_RADIUS } from './geometry.js';
+import { scoreWithAlternatives, scoreAt, BOARD_RADIUS, RINGS } from './geometry.js';
 
 const DEFAULTS = {
   stableFrames: 2,        // zoveel stille beelden voor een analyse
@@ -418,6 +418,15 @@ export function createDetector(model, options = {}) {
       } else quality *= 0.8;
     }
     if (Math.hypot(tip.x, tip.y) > BOARD_RADIUS - 5) { quality *= 0.6; notes.push('rand'); }
+    // 'Mis' vlak naast de dubbelring, of van een pijl waarvan maar een kort stuk te zien is: de punt kan net in het
+    // bord zitten (verborgen achter een andere pijl of de schacht valt weg). Niet stil 'mis' invullen maar vragen, met
+    // de vakken langs de pijl richting de punt als keuzes.
+    if (s.code === 'M' && (Math.hypot(tip.x, tip.y) < RINGS.dOut + 25 || tip.length < 30)) {
+      const ux = -tip.axis.x, uy = -tip.axis.y, alts = [...s.alternatives];
+      for (let t = 2; t <= 30; t += 2) { const c = scoreAt(tip.x + ux * t, tip.y + uy * t); if (c !== 'M' && !alts.includes(c)) alts.push(c); }
+      s = { ...s, alternatives: alts };
+      quality *= 0.5; notes.push('net naast');
+    }
     return { ...s, confidence: +(s.confidence * quality).toFixed(3), sigma, notes };
   }
 
@@ -496,7 +505,10 @@ export function createDetector(model, options = {}) {
       // Grote, gedrongen vlek: een hand of arm die even stil bij het bord is (pijlen uittrekken), geen pijl.
       if (g.pix.length * pxArea > 6000 && tip.elong < 2.5) continue;
       if (found.length) {
-        if (g.pix.length < 0.45 * firstArea || tip.elong < 3 || tip.length < 25) continue;
+        // Kleiner dan de eerste mag (een pijl die deels buiten het bord of achter de eerste valt), maar dan moet hij
+        // langer zijn: restschaduw en een trillende flight zijn kort.
+        const ratio = g.pix.length / firstArea;
+        if (ratio < 0.12 || tip.elong < 3 || tip.length < (ratio < 0.45 ? 40 : 25)) continue;
       } else firstArea = g.pix.length;
       const j = judge(g, tip);
       if (found.length) { j.notes.push('tegelijk'); j.confidence = +(j.confidence * 0.85).toFixed(3); }

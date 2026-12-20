@@ -15,8 +15,10 @@
 //   GET /brug/status   → { ok, camera: { bereikbaar, ms, reden }, stromen }
 //   GET /brug/stroom?s=main|sub → doorlopende stroom: per beeld 12 bytes kop (lengte, duur ms, vlaggen; bit 0 =
 //                                 sleutelbeeld) + H.264 Annex B. Begint bij het eerste sleutelbeeld.
-//   GET /…             → de OKKIE-webbestanden (zelfde herkomst als de brug: werkt op elk toestel in het netwerk,
-//                        ook zonder https). Alleen de app-bestanden, niet de rest van de repository.
+//   GET /…             → de OKKIE-webbestanden (zelfde herkomst als de brug). Alleen de app-bestanden, niet de rest
+//                        van de repository. Let op: het decoderen (WebCodecs) vraagt een beveiligde context; dat is
+//                        http://localhost op deze computer zelf, niet http://<ip> vanaf een ander toestel. Zie
+//                        docs/autoscore/ARCHITECTUUR.md voor de https-route naar telefoons (open vraag).
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
