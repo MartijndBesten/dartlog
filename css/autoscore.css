@@ -69,3 +69,51 @@
 .as-sheet .as-sub { margin: 0; color: var(--muted); font-size: .88rem; }
 .as-link { font: inherit; font-size: .9rem; background: none; border: 0; color: var(--accent); padding: 8px; cursor: pointer; justify-self: center; }
 .as-fix-opts button:focus-visible, .as-link:focus-visible, .as-panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* --- Praktijkproef (autoscore-proef.html) --- */
+.pf-checks { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.pf-checks li { background: var(--bg2); border-radius: var(--r-sm); padding: 9px 12px; border-left: 4px solid var(--line-strong); font-size: .92rem; }
+.pf-checks li.goed { border-left-color: var(--lime); }
+.pf-checks li.slecht { border-left-color: var(--red); }
+.pf-checks a, .pf-how a { color: var(--accent); }
+.pf-check { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); min-height: 42px; }
+.pf-check input { accent-color: var(--accent); width: 18px; height: 18px; }
+.pf-how { margin-top: 12px; font-size: .9rem; color: var(--muted); }
+.pf-how summary { cursor: pointer; color: var(--text); font-weight: 600; min-height: 32px; }
+.pf-how li { margin: 4px 0; }
+.pf-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pf-count { font-size: 2.6rem; font-weight: 800; line-height: 1; color: var(--accent); }
+.pf-count small { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.pf-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
+.pf-bar { height: 6px; border-radius: 99px; background: var(--bg2); margin: 10px 0 12px; overflow: hidden; }
+.pf-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; }
+.pf-turn .as-slot { font-size: 1.8rem; }
+.pf-wait { background: var(--bg2); border-radius: var(--r-md); padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; font-weight: 600; }
+.pf-stage { margin: 12px 0; aspect-ratio: 1 / 1; max-height: 52vh; }
+.pf-stage canvas, .pf-shot canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
+.pf-review { display: grid; gap: 10px; }
+.pf-shot { background: #000; border-radius: var(--r-md); overflow: hidden; aspect-ratio: 1 / 1; max-height: 42vh; justify-self: center; width: min(100%, 42vh); }
+.pf-darts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pf-dart { display: grid; grid-template-columns: 28px 76px 1fr auto; align-items: center; gap: 8px; background: var(--bg2); border-radius: var(--r-md); padding: 8px 10px; border-left: 4px solid var(--line-strong); }
+.pf-dart.goed { border-left-color: var(--lime); }
+.pf-dart.fout, .pf-dart.spook, .pf-dart.gemist { border-left-color: var(--gold); }
+.pf-nr { color: var(--muted); font-weight: 700; }
+.pf-code { font-size: 1.4rem; font-weight: 800; color: var(--c, var(--text)); }
+.pf-meta { font-size: .8rem; color: var(--muted); }
+.pf-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.pf-acts .as-btn { min-height: 40px; padding: 8px 10px; font-size: .85rem; }
+.pf-none { color: var(--muted); padding: 8px 0; }
+.pf-big { min-height: 56px; font-size: 1.1rem; }
+.pf-mult { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pf-mult button, .pf-nums button { font: inherit; font-weight: 800; border: 0; border-radius: var(--r-sm); background: var(--surface2); color: var(--text); min-height: 46px; cursor: pointer; }
+.pf-mult button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.pf-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.pf-nums button.wide { grid-column: span 3; }
+.pf-nums button.best { outline: 2px solid var(--accent); }
+.pf-mult button:focus-visible, .pf-nums button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pf-goals tr.goed td:last-child { color: var(--lime); font-weight: 800; }
+.pf-goals tr.slecht td:last-child { color: var(--red); font-weight: 800; }
+.pf-goals small { color: var(--muted); }
+.as-sheet[hidden], .pf [hidden] { display: none !important; }
+@media (max-width: 420px) { .pf-dart { grid-template-columns: 24px 64px 1fr; } .pf-acts { grid-column: 1 / -1; justify-content: stretch; } .pf-acts .as-btn { flex: 1; } }
+a.as-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }

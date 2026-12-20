@@ -10,16 +10,20 @@ geen dependencies (alleen Node 18+).
 node tools/camerabrug/brug.mjs --camera 192.168.x.y     # eerste keer: adres van de camera in je thuisnetwerk
 node tools/camerabrug/brug.mjs                          # daarna: het onthouden adres
 ```
-De brug toont een toegangscode. Open daarna **op dezelfde computer** app.okkiedarts.nl (of `http://localhost:8787`),
-ga naar `autoscore.html` → bron *IP-camera via camerabrug*, adres `http://localhost:8787`, code invullen.
+De brug toont een toegangscode. Open daarna **op dezelfde computer** `http://localhost:8787/autoscore.html` → bron
+*IP-camera via camerabrug*, adres `http://localhost:8787`, code invullen. (AutoScore staat nog niet op
+app.okkiedarts.nl; de brug serveert de pagina's van de ontwikkelbranch zelf.) De praktijkproef:
+`http://localhost:8787/autoscore-proef.html` (zie `docs/autoscore/PRAKTIJKPROEF.md`).
+
+Valt de camera of de wifi weg, dan verbindt OKKIE vanzelf opnieuw (1, 2, 4… tot 10 s); een stroom waar niets meer
+door komt wordt na 6 s zelf afgebroken.
 
 Opties: `--poort 8787`, `--rtsp-poort 8554`, `--alleen-lokaal` (alleen deze computer), `--nieuwe-code`.
 
 ## Waarom alleen op dezelfde computer?
 Decoderen met WebCodecs mag alleen in een beveiligde context: https of localhost. Een telefoon die
 `http://<ip-van-de-computer>:8787` opent is dat niet, en app.okkiedarts.nl (https) mag geen `http://<ip>` ophalen.
-Voor de telefoon: gebruik de camera van de telefoon zelf, of zie de open vraag over een https-brug in
-`docs/autoscore/VRAGEN.md`.
+Voor de iPhone zonder laptop: zie `docs/autoscore/IPHONE.md` (advies: de camera rechtstreeks in de iOS-app).
 
 ## Veiligheid
 - Alleen camera's op een privé-adres (10/8, 172.16/12, 192.168/16): de brug is geen doorgeefluik naar internet.

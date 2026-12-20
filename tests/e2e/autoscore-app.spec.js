@@ -3,9 +3,13 @@ import { test, expect } from '@playwright/test';
 // Zo zijn correctie, uittrekken en de spelvormen in elk project (ook telefoonformaat) te testen.
 const FAKE_SESSION = `export async function startSession(settings, { onStatus, onDart, onRemoved }) {
   let paused = false;
-  window.__as = { dart: (code, confidence = 0.95, alternatives = []) => onDart({ type: 'dart', code, confidence, alternatives, notes: [] }), removed: () => onRemoved(), started: (window.__as?.started || 0) + 1 };
+  // Netwerk nagebootst: zolang window.__netDown > 0 is de camera onbereikbaar (zoals bij wifi-uitval).
+  window.__tries = (window.__tries || 0) + 1;
+  if (window.__netDown > 0) { window.__netDown--; onStatus({ level: 'err', text: 'De camerabrug is niet bereikbaar.', retry: true, link: 'weg' }); return null; }
+  window.__as = { dart: (code, confidence = 0.95, alternatives = []) => onDart({ type: 'dart', code, confidence, alternatives, notes: [], ms: 12 }, { naBeweging: 450 }), removed: () => onRemoved(), started: (window.__as?.started || 0) + 1 };
   onStatus({ level: 'ok', text: 'Camera kijkt mee.' });
-  return { stop() { window.__as.stopped = true; }, get paused() { return paused; }, pause() { paused = true; }, async resume() { paused = false; }, async resetEmpty() {} };
+  return { stop() { window.__as.stopped = true; }, get paused() { return paused; }, pause() { paused = true; }, async resume() { paused = false; }, async resetEmpty() {},
+    source: { width: 1280, height: 720, label: 'nep', drawable() { return null; } }, roi: null, model: null, link: 'ok', async snapshot() { return null; } };
 }`;
 async function withFakeCamera(page, enabled = true) {
   const asked = [];
@@ -25,6 +29,21 @@ test.use({ serviceWorkers: 'block' });
 const fire = (page, ...a) => page.evaluate(a => window.__as.dart(...a), a);
 
 test.describe('AutoScore in de app (nepsessie)', () => {
+  test('camera onbereikbaar bij de start: OKKIE probeert het vanzelf opnieuw en gaat verder', async ({ page }) => {
+    page.on('pageerror', e => { throw e; });
+    await withFakeCamera(page);
+    await page.addInitScript(() => { window.__netDown = 1; });
+    await startScore(page);
+    await expect(page.getByTestId('autoscore-status')).toContainText('Opnieuw proberen over 3 s');
+    // Intussen gewoon met de hand verder: opnieuw tekenen mag de wachttijd niet overslaan.
+    await page.locator('.nums [data-act=key][data-arg="20"]').first().click();
+    expect(await page.evaluate(() => window.__tries)).toBe(1);
+    await expect(page.getByTestId('autoscore-status')).toHaveText('Camera kijkt mee.', { timeout: 6000 });
+    expect(await page.evaluate(() => window.__tries)).toBe(2);
+    await fire(page, 'T20', 0.97);
+    await expect(page.getByTestId('turn-total')).toHaveText('80');
+  });
+
   test('zekere pijlen gaan direct in de beurt, twijfel wordt gevraagd en Wijzig corrigeert in twee tikken', async ({ page }, info) => {
     page.on('pageerror', e => { throw e; });
     await withFakeCamera(page);
@@ -101,4 +120,29 @@ test.describe('AutoScore in de app (nepsessie)', () => {
     await expect(page.locator('text=Instellingen')).toBeVisible();
     await expect(page.getByTestId('autoscore-toggle')).toHaveCount(0);
   });
+});
+
+test('praktijkproef op telefoonformaat: beurt bevestigen en verbeteren met duim-grote knoppen', async ({ page }, info) => {
+  page.on('pageerror', e => { throw e; });
+  await page.route('**/js/autoscore/session.js', route => route.fulfill({ contentType: 'text/javascript', body: FAKE_SESSION }));
+  await page.addInitScript(() => localStorage.setItem('okkie.autoscore', JSON.stringify({ v: 1, enabled: false, unlocked: true, source: 'toestel', board: 'bord-1', askBelow: 0.8, calibrations: { 'toestel:standaard|bord-1': { model: { H: [1, 0, 0, 0, 1, 0, 0, 0, 1], width: 1280, height: 720 }, at: '2026-12-20T10:00:00.000Z', method: 'automatisch' } } })));
+  await page.goto('/autoscore-proef.html');
+  await page.click('#pf-go');
+  await expect(page.locator('#pf-status')).toHaveText('Camera kijkt mee.');
+  await fire(page, 'T20', 0.95); await fire(page, 'S1', 0.9, ['S20']); await fire(page, 'D5', 0.6, ['S5']);
+  await expect(page.locator('#pf-s2')).toHaveText('D5');
+  await page.evaluate(() => window.__as.removed());
+  await expect(page.locator('#pf-review')).toBeVisible();
+  // Pijl 2 was eigenlijk een 20.
+  await page.click('[data-fix="1"]');
+  await page.click('#pf-nums [data-code="S20"]');
+  await expect(page.locator('.pf-dart').nth(1)).toContainText('camera: 1');
+  await page.screenshot({ path: `screenshots/e2e-${info.project.name}-proef-bevestigen.png` });
+  for (const b of await page.locator('#pf-review button:visible').all()) {
+    const box = await b.boundingBox();
+    expect(box.height, await b.textContent()).toBeGreaterThanOrEqual(36);
+  }
+  await page.click('#pf-ok');
+  await expect(page.locator('#pf-count')).toHaveText('3');
+  await expect(page.locator('#pf-tally')).toContainText('2 van 3 goed herkend · 1× handmatig · 1× onopgemerkt fout');
 });

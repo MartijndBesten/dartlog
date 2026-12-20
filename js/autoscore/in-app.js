@@ -23,6 +23,7 @@ export function createAutoScore(hooks, { start } = {}) {
   const queue = [];           // pijlen die op een keuze wachten
   let asking = null;
   let seenInTurn = 0;         // automatisch ingevoerde pijlen sinds het laatste uittrekken
+  let retryTimer = 0, retries = 0, canRetry = false, retryAt = 0;   // camera/brug niet bereikbaar: vanzelf opnieuw proberen
 
   // Paneel: één blijvend element dat app.js na elke render opnieuw op het speelscherm zet.
   const panel = document.createElement('section');
@@ -47,7 +48,7 @@ export function createAutoScore(hooks, { start } = {}) {
     const a = b.dataset.as;
     if (a === 'fix' && last) { const ev = last; last = null; hooks.undo(); seenInTurn = Math.max(0, seenInTurn - 1); ask(ev, true); }
     else if (a === 'pause' && session) { if (session.paused) session.resume().then(paint); else session.pause(); paint(); }
-    else if (a === 'retry') { stopSession(); ensure(); }
+    else if (a === 'retry') { stopSession(); retries = 0; retryAt = 0; ensure(); }
   });
 
   // ---------- Keuzevenster ----------
@@ -111,21 +112,34 @@ export function createAutoScore(hooks, { start } = {}) {
 
   // ---------- Sessie ----------
   async function ensure() {
-    if (session || starting || !wanted) return;
+    if (session || starting || !wanted || Date.now() < retryAt) return;
     starting = true;
     state = { level: 'busy', text: 'Camera wordt gestart…' }; paint();
     const startSession = start || (await import('./session.js')).startSession;
+    canRetry = false;
     const s = await startSession(settings, {
-      onStatus: st => { state = st; paint(); },
+      onStatus: st => { state = st; if (st.retry) canRetry = true; paint(); },
       onDart, onRemoved,
     });
     starting = false;
-    if (!s) { paint(); return; }
+    if (!s) {
+      // Netwerk of camera even weg (wifi, camera slaapt, brug start nog): rustig opnieuw proberen zolang er gespeeld
+      // wordt. Geen kalibratie of geen toestemming: niet blijven proberen, dan staat er een duidelijke melding.
+      if (canRetry && wanted) {
+        const wait = Math.min(30000, 3000 * 2 ** Math.min(retries++, 4));
+        state = { level: 'err', text: `${state.text} Opnieuw proberen over ${Math.round(wait / 1000)} s…` };
+        retryAt = Date.now() + wait - 50;
+        clearTimeout(retryTimer); retryTimer = setTimeout(ensure, wait);
+      }
+      paint(); return;
+    }
+    retries = 0;
     if (!wanted) { s.stop(); return; }
     session = s;
     paint();
   }
   function stopSession() {
+    clearTimeout(retryTimer); retryAt = 0;
     session?.stop(); session = null;
     last = null; queue.length = 0; asking = null; seenInTurn = 0;
     sheet.hidden = true; sheet.innerHTML = '';

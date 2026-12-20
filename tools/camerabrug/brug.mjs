@@ -38,7 +38,7 @@ const MAX_STROMEN = 2;
 // Toegestane herkomsten voor de browser (CORS). De brug zelf (zelfde herkomst) mag altijd.
 const HERKOMSTEN = [/^https:\/\/app\.okkiedarts\.nl$/, /^capacitor:\/\/localhost$/, /^https?:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
 // Alleen deze webbestanden worden geserveerd.
-const WEB = [/^index\.html$/, /^autoscore\.html$/, /^manifest\.webmanifest$/, /^js\/.+\.js$/, /^css\/.+\.css$/, /^icons\/[^/]+\.(svg|png|ico)$/, /^uitleg\//];
+const WEB = [/^index\.html$/, /^autoscore\.html$/, /^autoscore-proef\.html$/, /^manifest\.webmanifest$/, /^js\/.+\.js$/, /^css\/.+\.css$/, /^icons\/[^/]+\.(svg|png|ico)$/, /^uitleg\//];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
 function args(argv) {

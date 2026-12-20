@@ -6,21 +6,38 @@ Genummerd; nooit verwijderen. Status: `open` → `beantwoord` → `verwerkt`. Fy
 **Vraag:** meet de hoogte van de onderkant van het plafond (of de balk) boven het midden van de bull, op ongeveer
 80 cm voor het bord.
 **Waarom:** bepaalt of de camera op 35–45° van boven kan hangen op ±0,8–1 m van de bull, en daarmee de armlengte van
-de beugel. Dit is de enige handeling die nu gevraagd wordt.
+de beugel.
+**Stand 20 december 2026:** niet meer nodig vóór de proef: de positiehulp meet de plek live (V5). Blijft nuttig voor
+het beugelontwerp; dan meten we de gekozen plek in één keer op.
 
-## V2 — Welke computer draait de camerabrug? · open · 20 december 2026
+## V2 — Welke computer draait de camerabrug? · verwerkt · 20 december 2026
 **Vraag:** staat er bij het bord een laptop, mini-pc of ander apparaat dat tijdens het darten aan kan staan (met
 scherm, of in het netwerk)?
 **Waarom:** de IP-camera werkt nu alleen als OKKIE. op dezelfde computer draait als de brug (WebCodecs vraagt https of
 localhost). Wordt pas relevant na V1; niet tegelijk uitvoeren.
+**Antwoord (eigenaar, 20 december 2026):** uiteindelijk géén laptop die steeds aan staat; darten vanaf de iPhone.
+**Verwerkt:** voor de praktijkproef tijdelijk de laptop als brug (`PRAKTIJKPROEF.md`); daarna de camera rechtstreeks
+in de iOS-app (`IPHONE.md`).
 
-## V3 — IP-camera met de telefoon als scherm (productkeuze) · open · 20 december 2026
+## V3 — IP-camera met de telefoon als scherm (productkeuze) · verwerkt · 20 december 2026
 **Vraag:** moet de LSC-camera ook samenwerken met OKKIE. op de telefoon (zonder computer met scherm bij het bord)?
 **Waarom:** dan is een brug met https nodig: een eigen adres met certificaat dat in het thuisnetwerk naar de brug
 wijst (geen kosten, wel extra inrichting en een eigen domeinnaam volgens de domeinafspraak). Alternatief: laptop bij
 het bord (werkt nu), of alleen de camera van de telefoon. Keuze eigenaar.
+**Antwoord (eigenaar, 20 december 2026):** ja: vanaf de iPhone met de externe camera, zonder verplichte cloud en
+zonder voortdurend ingeschakelde laptop; onderzoek bestaande hardware en lokale verwerking in de iOS-app.
+**Verwerkt:** `IPHONE.md`. Advies: camera rechtstreeks in de iOS-app (eigen plugin, geen extra hardware, geen
+domein/certificaat nodig). Een https-brug op een kastje blijft alleen terugvaloptie.
 
 ## V4 — Stroom voor de camera (fysiek, later) · open · 20 december 2026
 **Vraag:** kan de camera tijdens het darten aan USB-stroom (stopcontact of usb-lader in de buurt van de
 bevestigingsplek)?
 **Waarom:** continu streamen leegt de accu van een zonnecamera (aanname). Pas vragen na V1.
+
+## V5 — Camera tijdelijk ophangen voor de praktijkproef (fysiek) · open · 20 december 2026
+**Vraag:** hang de LSC-camera tijdelijk op (klem, tape of tijdelijke schroef) aan het plafond of de balk, ongeveer
+80 cm vóór het bord en iets boven het bord, gericht op de bull, aangesloten op USB-stroom.
+**Waarom:** de praktijkproef (`PRAKTIJKPROEF.md`) en het vaststellen van de optimale positie vragen de echte camera
+op een realistische plek. De positiehulp in `autoscore.html` geeft daarna live aan of de plek goed is (scherpte,
+dekking, hoek, licht, resolutie van de triplering); verschuiven kan dan zonder nieuwe vraag. Dit is de enige
+handeling die nu gevraagd wordt.

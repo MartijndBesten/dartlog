@@ -1,23 +1,45 @@
 # Overdracht OKKIE.
 
-## AutoScore: automatisch scoren met een camera (proef, 20 december 2026, opdracht eigenaar)
-- **Status:** in ontwikkeling op branch `claude/autoscore-dartherkenning` (draft-PR). **Niet gepubliceerd** en niet
-  naar `main`: eerst moet de herkenning met de echte camera voldoende betrouwbaar zijn (besluit eigenaar).
-- **Wat staat er:** herkenningsmotor (`js/autoscore/`), camerabrug voor de LSC-camera (`tools/camerabrug/`),
-  diagnose- en instelpagina `autoscore.html` (meetlat camerapositie, kalibratie, inslagpunten met betrouwbaarheid,
-  logboek), koppeling in de app (paneel, keuzevenster, *Wijzig*, *mis?* na uittrekken). Standaard uit; het schuifje
-  in Instellingen verschijnt pas na het openen van `autoscore.html`. Zonder AutoScore wordt er niets extra geladen.
-- **Getest (synthetisch, zie `docs/autoscore/TESTRESULTATEN.md`):** unit 234/234; Playwright volledig 312 geslaagd,
-  57 bewust overgeslagen, 0 mislukt (waarvan AutoScore 16, plus 2 overgeslagen: nep-webcam alleen desktop); volledige keten nep-webcam → kalibratie → herkenning → scoretraining in Chromium: 6/6 pijlen
-  goed in de stand, 3 gevraagd (juiste antwoord stond er telkens bij), 0 stil fout. Echte foto's: alleen kalibratie
-  (4/4 goed). **Nog geen test met de echte camera.**
-- **Open:** `docs/autoscore/VRAGEN.md` V1 (fysiek: hoogte boven het bord, de enige handeling die nu gevraagd wordt),
-  V2–V4 daarna.
-- **Volgende stap:** na V1 de camera tijdelijk ophangen, met de meetlat de positie bepalen, een echte testsessie
-  opnemen (logboek-export) en daarop σ/vraagdrempel afstellen. Daarna pas de beugel ontwerpen (`BEUGEL.md`).
-- **Bouwstenenbibliotheek (workbench):** beoordeeld; de camerabrug (RTSP → browser met WebCodecs, zonder
-  dependencies) wordt een kaart zodra hij met de echte camera bewezen is. Nu nog niet toegevoegd.
-- **Volgende actor:** eigenaar (V1), daarna AI.
+## AutoScore: automatisch scoren met een camera (proef; bijgewerkt 20 december 2026, opdracht eigenaar)
+- **Status:** in ontwikkeling op branch `claude/autoscore-dartherkenning` (draft-PR #35). **Niet gepubliceerd** en niet
+  naar `main` (besluit eigenaar: eerst bewezen betrouwbaar met de echte camera). Branch blijft beschikbaar.
+- **Besluit eigenaar 20 december:** stoppen met optimaliseren op synthetische beelden; de volgende ronde is gebaseerd
+  op echte beelden. Nieuwe ontwikkeldoelen in `docs/autoscore/PROJECT.md` (≥ 98 % herkend, < 5 % handmatig, < 1 % stil
+  fout, betrouwbaar uittrekken, hervatten na netwerkuitval, geen merkbare vertraging). Uiteindelijk vanaf de iPhone
+  met de externe camera, zonder cloud en zonder laptop die aan moet staan.
+- **Nieuw deze ronde:**
+  - praktijkproef `autoscore-proef.html` (`docs/autoscore/PRAKTIJKPROEF.md`): legt per pijl herkenning,
+    werkelijke score, betrouwbaarheid, "zou vragen", tijden en correcties vast; per beurt het uittrekken; per proef
+    netwerkuitval. Uitkomst tegen de doelen met 95 %-interval, en een ZIP-export met beelden zonder adres of code;
+  - analysetool `tools/autoscore/proef-analyse.mjs` (`--opnieuw` draait de motor opnieuw op de echte beelden);
+  - automatisch opnieuw verbinden (brugclient: wifi hapert, geen eerste beeld; app: camera onbereikbaar bij de
+    start; sessie: toestelcamera valt weg);
+  - iPhone-onderzoek `docs/autoscore/IPHONE.md`. Advies: de camera rechtstreeks in de iOS-app, met een eigen plugin
+    (RTSP + mini-webserver op 127.0.0.1, zelfde protocol als de brug); geen extra hardware, geen certificaat.
+- **Getest (gesimuleerd, `docs/autoscore/TESTRESULTATEN.md` D2):**
+  - unit: proef 8/8, camerabrug 10/10;
+  - e2e: proef van begin tot eind met nep-webcam, proef op telefoonformaat (3 formaten), automatisch opnieuw starten
+    (3 formaten).
+  - Gevonden en hersteld: `clearTimeout` met een rAF-nummer in `session.js`, en een verbindingslus die na het
+    opgeven doorliep.
+  - **Nog geen test met de echte camera.**
+- **Open:** `docs/autoscore/VRAGEN.md`:
+  - V5 (fysiek: camera tijdelijk ophangen aan USB-stroom; de enige handeling die nu gevraagd wordt);
+  - V1 is alleen nog nodig voor de beugel;
+  - V4 (stroom);
+  - V2 en V3 zijn verwerkt.
+- **Volgende stap:**
+  - na V5: met de laptop als brug positie bepalen, kalibreren en de praktijkproef van 100 pijlen draaien
+    (`PRAKTIJKPROEF.md`);
+  - de ZIP analyseren en op die echte beelden σ, de vraagdrempel en de motor verbeteren;
+  - daarna een acceptatieproef van 300–400 pijlen.
+  - Daarnaast (raakt de proef niet): plugin `OkkieCamera` bouwen en in de simulator testen met de nep-camera
+    (`IPHONE.md`, Volgorde stap 2).
+  - Beugel pas na de bewezen positie (`BEUGEL.md`).
+- **Bouwstenenbibliotheek (workbench):** beoordeeld. De camerabrug (RTSP naar de browser met WebCodecs, zonder
+  dependencies) en de ZIP-schrijver/proefmeting worden pas een kaart als ze met de echte camera bewezen zijn. Nu nog
+  niet toegevoegd.
+- **Volgende actor:** eigenaar (V5 en de praktijkproef), daarna AI (analyse en de iOS-plugin).
 
 ## Bezoekersteller in de webapp (16 november 2026, opdracht Martijn)
 - `tools/build-app-site.mjs` zet `<script defer src="https://dashboard.denckh.nl/s.js" data-brand="okkie">` in de head

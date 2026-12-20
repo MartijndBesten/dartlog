@@ -20,12 +20,24 @@ zonder extra hardware, abonnement of cloud. Wie geen camera gebruikt, merkt er n
 - Rustige OKKIE.-huisstijl; standaard uit.
 - Gesimuleerde en echte tests strikt gescheiden rapporteren (`TESTRESULTATEN.md`).
 
-## Acceptatie (voor publicatie)
-- Echte camera, goede omstandigheden: ≥ 98% per pijl goed (na vragen), verwerking < 2 s per pijl.
-- Stil fout (ingevoerd zonder te vragen én fout): zo dicht mogelijk bij 0, doel < 1%.
-- Vragen: hooguit een minderheid van de pijlen; correctie altijd in 1–2 tikken.
-- Volledige regressie groen (`npm test`, `npm run test:e2e`).
+## Ontwikkeldoelen (eigenaar, 20 december 2026; vervangen de eerdere acceptatie)
+Gemeten met de echte LSC-camera en het eigen bord, via de praktijkproef (`PRAKTIJKPROEF.md`):
+- minimaal 98 % correct automatisch herkende pijlen;
+- minder dan 5 % handmatige bevestigingen (OKKIE vraagt, of de camera zag de pijl niet);
+- minder dan 1 % onopgemerkte foutieve scores;
+- betrouwbare detectie van het verwijderen van de darts;
+- automatische hervatting na netwerkuitval;
+- geen merkbare vertraging tijdens het darten (meetlat: mediaan < 1 s, 95 % < 2 s van eerste beweging tot score).
+Statistisch: 100 pijlen is een eerste meting; aantonen vraagt ± 190 (98 %) tot ± 400 pijlen (< 1 % stil fout).
+Correctie blijft altijd 1–2 tikken. Volledige regressie groen (`npm test`, `npm run test:e2e`).
+
+## Besluiten 20 december 2026 (eigenaar)
+- Stoppen met optimaliseren op synthetische beelden; de volgende ronde is gebaseerd op echte beelden (praktijkproef).
+- Uiteindelijk vanaf de iPhone darten met de externe camera, zonder verplichte cloud en zonder laptop die steeds aan
+  staat. Onderzoek en advies: `IPHONE.md` (route: camera rechtstreeks in de iOS-app).
+- Niets publiceren; de ontwikkelbranch blijft beschikbaar. Definitieve beugel pas na het vaststellen van de optimale
+  camerapositie.
 
 ## Documenten
-`ARCHITECTUUR.md` · `ONDERZOEK.md` · `TESTRESULTATEN.md` · `VRAGEN.md` · `BEUGEL.md` · `tools/camerabrug/README.md`.
+`ARCHITECTUUR.md` · `ONDERZOEK.md` · `PRAKTIJKPROEF.md` · `IPHONE.md` · `TESTRESULTATEN.md` · `VRAGEN.md` · `BEUGEL.md` · `tools/camerabrug/README.md`.
 Status en volgende stap: `HANDOFF.md` in de hoofdmap (sectie AutoScore).

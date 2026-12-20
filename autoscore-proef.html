@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="nl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OKKIE. AutoScore · praktijkproef</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#07120d">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/autoscore.css">
+</head>
+<body class="as-lab">
+  <main class="as-wrap pf">
+    <header class="as-head">
+      <a class="as-back" href="./autoscore.html" aria-label="Terug naar camera instellen">‹</a>
+      <div>
+        <h1>Praktijkproef <span class="as-tag">testversie</span></h1>
+        <p class="as-sub">Gooi zoals altijd. Na elke beurt bevestig je wat de camera zag. Alles blijft op dit toestel.</p>
+      </div>
+    </header>
+
+    <!-- Voorbereiding -->
+    <section class="as-card" id="pf-start" aria-labelledby="pf-start-h">
+      <h2 id="pf-start-h">Voorbereiding</h2>
+      <ul class="pf-checks" id="pf-checks"></ul>
+      <div class="as-row wrap">
+        <label class="as-field">Aantal pijlen
+          <select id="pf-doel"><option value="30">30 (kort)</option><option value="60">60</option><option value="100" selected>100</option><option value="150">150</option></select>
+        </label>
+        <label class="pf-check"><input type="checkbox" id="pf-beelden" checked> Beelden van het bord bewaren voor analyse</label>
+      </div>
+      <div class="as-row wrap">
+        <button id="pf-go" class="as-btn primary">Proef starten</button>
+        <button id="pf-resume" class="as-btn primary" hidden>Verder met de proef</button>
+        <button id="pf-new" class="as-btn" hidden>Nieuwe proef beginnen</button>
+        <button id="pf-show" class="as-btn" hidden>Resultaat bekijken</button>
+      </div>
+      <p id="pf-start-msg" class="as-msg" role="status"></p>
+      <details class="pf-how"><summary>Hoe werkt de proef?</summary>
+        <ol>
+          <li>Hang de camera op en stel hem in via <a href="./autoscore.html">Camera instellen</a> (kalibratie opslaan).</li>
+          <li>Start de proef en gooi steeds drie pijlen. Kijk niet naar het scherm tijdens het gooien.</li>
+          <li>Trek de pijlen eruit. OKKIE toont wat de camera zag: tik <b>Klopt</b>, of tik een pijl om hem te verbeteren.</li>
+          <li>Zag de camera het uittrekken niet, tik dan <b>Beurt klaar</b>. Dat wordt ook genoteerd.</li>
+          <li>Na het laatste pijltje zie je de uitkomst tegen de doelen. Bewaar het resultaat (ZIP) en deel dat bestand.</li>
+        </ol>
+        <p class="as-hint">Tijdens de proef vraagt OKKIE niets tussendoor: het noteert alleen of het in de app om bevestiging zou vragen. Zo blijft gooien ongestoord en is de meting eerlijk.</p>
+      </details>
+    </section>
+
+    <!-- Lopende proef -->
+    <section class="as-card" id="pf-run" hidden aria-labelledby="pf-count">
+      <div class="pf-top">
+        <div class="pf-count"><span id="pf-count">0</span><small> / <span id="pf-goal">100</span> pijlen</small></div>
+        <div class="pf-status"><span class="as-dot busy" id="pf-dot" aria-hidden="true"></span><span id="pf-status" role="status" aria-live="polite">Camera wordt gestart…</span></div>
+      </div>
+      <div class="pf-bar" aria-hidden="true"><i id="pf-bar"></i></div>
+      <div class="as-turn pf-turn" aria-live="polite" aria-label="Pijlen in deze beurt">
+        <div class="as-slot" id="pf-s0">–</div><div class="as-slot" id="pf-s1">–</div><div class="as-slot" id="pf-s2">–</div>
+        <div class="as-total"><span id="pf-turn-nr">1</span><small>beurt</small></div>
+      </div>
+      <p id="pf-wait" class="pf-wait" hidden>Haal de pijlen eruit. <button class="as-btn" id="pf-empty">Bord is leeg</button></p>
+      <div class="as-stage pf-stage" id="pf-stage">
+        <canvas id="pf-canvas" width="640" height="360" aria-label="Camerabeeld"></canvas>
+      </div>
+      <div class="as-row wrap">
+        <button id="pf-turn-done" class="as-btn primary">Beurt klaar</button>
+        <label class="pf-check"><input type="checkbox" id="pf-live" checked> Beeld tonen</label>
+        <button id="pf-pause" class="as-btn">Pauze</button>
+        <button id="pf-stop" class="as-btn">Stoppen en uitkomst</button>
+      </div>
+      <p id="pf-tally" class="as-hint"></p>
+    </section>
+
+    <!-- Beurt bevestigen -->
+    <section class="as-card pf-review" id="pf-review" hidden aria-labelledby="pf-review-h">
+      <h2 id="pf-review-h">Beurt 1: klopt dit?</h2>
+      <div class="pf-shot"><canvas id="pf-shot" width="480" height="480" aria-label="Laatste beeld met de gevonden inslagen"></canvas></div>
+      <ol class="pf-darts" id="pf-darts"></ol>
+      <button id="pf-add" class="as-btn">+ Pijl die de camera niet zag</button>
+      <button id="pf-ok" class="as-btn primary pf-big">Klopt</button>
+      <button id="pf-false" class="as-link" hidden>De pijlen zitten er nog in</button>
+    </section>
+
+    <!-- Uitkomst -->
+    <section class="as-card" id="pf-done" hidden aria-labelledby="pf-done-h">
+      <h2 id="pf-done-h">Uitkomst</h2>
+      <table class="as-table pf-goals" aria-label="Uitkomst tegen de doelen"><thead><tr><th>Doel</th><th>Gemeten</th><th>Doel</th><th></th></tr></thead><tbody id="pf-goals"></tbody></table>
+      <p id="pf-detail" class="as-hint"></p>
+      <div class="as-row wrap">
+        <button id="pf-zip" class="as-btn primary">Resultaat bewaren (ZIP met beelden)</button>
+        <button id="pf-zip-light" class="as-btn">Alleen gegevens (zonder beelden)</button>
+        <button id="pf-more" class="as-btn">Verder gooien</button>
+        <button id="pf-again" class="as-btn">Nieuwe proef</button>
+      </div>
+      <p class="as-hint">Het ZIP-bestand bevat de gegevens per pijl (JSON en CSV) en, als je dat aanzette, uitsneden van het bord. Geen camera-adres of code.</p>
+    </section>
+  </main>
+
+  <div class="as-sheet" id="pf-picker" hidden>
+    <div class="as-sheet-card" role="dialog" aria-modal="true" aria-labelledby="pf-picker-q">
+      <p class="as-q" id="pf-picker-q">Welke was het?</p>
+      <div class="pf-mult" role="radiogroup" aria-label="Ring">
+        <button data-mult="S" aria-pressed="true">Enkel</button><button data-mult="D" aria-pressed="false">Dubbel</button><button data-mult="T" aria-pressed="false">Triple</button>
+      </div>
+      <div class="pf-nums" id="pf-nums"></div>
+      <button class="as-link" data-cancel>Annuleren</button>
+    </div>
+  </div>
+  <script type="module" src="js/autoscore/proef.js"></script>
+</body>
+</html>

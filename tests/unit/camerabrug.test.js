@@ -98,3 +98,78 @@ test('beeldeenheden in Annex B met startcodes', () => {
   const b = annexB({ nals: [Buffer.from([0x67, 1]), Buffer.from([0x65, 2])] });
   assert.deepEqual([...b], [0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x65, 2]);
 });
+
+// Netwerkuitval van begin tot eind: nep-camera → brug → browserclient (WebCodecs nagebootst). De camera valt weg en
+// komt terug op hetzelfde adres; de client meldt 'weg', verbindt zelf opnieuw en levert weer beelden.
+test('netwerkuitval: client verbindt vanzelf opnieuw en gaat verder met beelden', async t => {
+  const { openBridgeCamera } = await import('../../js/autoscore/bridge-client.js');
+  const cam = maakNepCamera({ hoofd: FIXTURE, fps: 20 });
+  await cam.start(0);
+  const camPort = cam.port;
+  const brug = maakBrug({ camera: '10.11.12.13', code: 'abcd-efgh', naar: () => ({ host: '127.0.0.1', port: camPort }), web: false });
+  const poort = await brug.listen(0, '127.0.0.1');
+  // Nagebootste decoder: elk aangeboden beeld levert een 'VideoFrame' op.
+  const saved = { VideoDecoder: globalThis.VideoDecoder, EncodedVideoChunk: globalThis.EncodedVideoChunk, isSecureContext: globalThis.isSecureContext };
+  globalThis.isSecureContext = true;
+  globalThis.EncodedVideoChunk = class { constructor(o) { Object.assign(this, o); } };
+  globalThis.VideoDecoder = class {
+    static async isConfigSupported() { return { supported: true }; }
+    constructor({ output }) { this.output = output; this.state = 'unconfigured'; this.decodeQueueSize = 0; }
+    configure() { this.state = 'configured'; }
+    decode(chunk) { this.output({ displayWidth: 160, displayHeight: 90, close() {}, chunk }); }
+    close() { this.state = 'closed'; }
+  };
+  const links = [];
+  let src;
+  t.after(async () => { src?.stop(); await brug.stop(); await cam.stop().catch(() => {}); Object.assign(globalThis, saved); });
+  src = await openBridgeCamera({ url: `http://127.0.0.1:${poort}`, token: 'abcd-efgh' }, { onStatus: s => s.link && links.push(s.link), retryMs: 100, stallMs: 1500, firstFrameMs: 5000 });
+  const wait = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+  assert.ok(await wait(() => src.frameId() > 5), 'eerste beelden');
+  assert.equal(src.width, 160);
+  await cam.stop();
+  assert.ok(await wait(() => links.includes('weg')), 'client merkt dat de camera weg is');
+  const before = src.frameId();
+  await new Promise(r => setTimeout(r, 600));
+  await cam.start(camPort);
+  assert.ok(await wait(() => src.frameId() > before + 5, 15000), 'beelden komen vanzelf terug');
+  assert.equal(links.at(-1), 'ok');
+});
+
+test('wifi hapert zonder dat de verbinding sluit: client breekt zelf af en verbindt opnieuw', async t => {
+  const { openBridgeCamera } = await import('../../js/autoscore/bridge-client.js');
+  const saved = { VideoDecoder: globalThis.VideoDecoder, EncodedVideoChunk: globalThis.EncodedVideoChunk, isSecureContext: globalThis.isSecureContext };
+  globalThis.isSecureContext = true;
+  globalThis.EncodedVideoChunk = class { constructor(o) { Object.assign(this, o); } };
+  globalThis.VideoDecoder = class { static async isConfigSupported() { return { supported: true }; } constructor({ output }) { this.output = output; this.state = 'unconfigured'; this.decodeQueueSize = 0; } configure() { this.state = 'configured'; } decode() { this.output({ displayWidth: 64, displayHeight: 36, close() {} }); } close() {} };
+  t.after(() => Object.assign(globalThis, saved));
+  // Eén sleutelbeeld met SPS (type 7) + IDR (type 5), daarna niets meer (stroom blijft open).
+  const unit = new Uint8Array([0, 0, 0, 1, 0x67, 0x4d, 0x40, 0x1e, 0, 0, 0, 1, 0x65, 0x88]);
+  const kop = new Uint8Array(12); new DataView(kop.buffer).setUint32(0, unit.length); new DataView(kop.buffer).setUint32(8, 1);
+  let streams = 0;
+  const fetchImpl = async (url, { signal } = {}) => {
+    if (url.includes('/brug/status')) return { json: async () => ({ ok: true, camera: { bereikbaar: true } }) };
+    streams++;
+    const body = new ReadableStream({ start(c) { c.enqueue(kop); c.enqueue(unit); signal?.addEventListener('abort', () => c.error(new Error('afgebroken'))); } });
+    return { ok: true, body };
+  };
+  const links = [];
+  const src = await openBridgeCamera({ url: 'http://127.0.0.1:1', token: 'x' }, { onStatus: s => s.link && links.push(s.link), fetchImpl, stallMs: 1200, retryMs: 50, firstFrameMs: 3000 });
+  t.after(() => src.stop());
+  await new Promise(r => setTimeout(r, 3500));
+  assert.ok(streams >= 2, `opnieuw verbonden (${streams} stromen)`);
+  assert.ok(links.includes('weg') && links.at(-1) === 'ok');
+});
+
+test('geen eerste beeld: client stopt helemaal (geen verbindingslus op de achtergrond)', async t => {
+  const { openBridgeCamera } = await import('../../js/autoscore/bridge-client.js');
+  const saved = { VideoDecoder: globalThis.VideoDecoder, isSecureContext: globalThis.isSecureContext };
+  globalThis.isSecureContext = true;
+  globalThis.VideoDecoder = class { static async isConfigSupported() { return { supported: true }; } constructor() { this.state = 'unconfigured'; } configure() {} decode() {} close() {} };
+  t.after(() => Object.assign(globalThis, saved));
+  let streams = 0;
+  const fetchImpl = async url => url.includes('/brug/status') ? { json: async () => ({ ok: true, camera: { bereikbaar: false, reden: 'slaapt' } }) } : (streams++, { ok: false, status: 502 });
+  await assert.rejects(openBridgeCamera({ url: 'http://127.0.0.1:1', token: 'x' }, { fetchImpl, firstFrameMs: 400, retryMs: 50 }), /Geen beeld/);
+  const n = streams;
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal(streams, n, 'na het opgeven geen nieuwe pogingen meer');
+});

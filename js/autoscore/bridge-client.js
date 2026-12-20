@@ -46,7 +46,7 @@ export function createUnitParser(onUnit) {
   };
 }
 
-export async function openBridgeCamera({ url, token, stream = 'main' }, { onStatus = () => {}, fetchImpl = globalThis.fetch } = {}) {
+export async function openBridgeCamera({ url, token, stream = 'main' }, { onStatus = () => {}, fetchImpl = globalThis.fetch, firstFrameMs = 15000, stallMs = 6000, retryMs = 1000 } = {}) {
   if (!url) throw new Error('Vul het adres van de camerabrug in.');
   // WebCodecs bestaat alleen in een beveiligde context (https of localhost). Een pagina via http://<ip-van-de-brug>
   // op een telefoon is dat niet: open OKKIE. dan op de computer van de brug zelf (http://localhost:8787).
@@ -62,7 +62,7 @@ export async function openBridgeCamera({ url, token, stream = 'main' }, { onStat
   if (!st.camera.bereikbaar) onStatus({ level: 'warn', text: `Brug bereikbaar, camera nog niet (${st.camera.reden}). Even geduld…` });
 
   let latest = null, frames = 0, width = 0, height = 0, stopped = false, decoder = null, configured = null, needKey = true, ts = 0;
-  let lastFrameAt = 0, retry = 0, ctrl = null;
+  let lastFrameAt = 0, retry = 0, ctrl = null, stall = 0;
   let resolveFirst, rejectFirst;
   const first = new Promise((res, rej) => { resolveFirst = res; rejectFirst = rej; });
 
@@ -117,30 +117,37 @@ export async function openBridgeCamera({ url, token, stream = 'main' }, { onStat
         const res = await fetchImpl(`${base}/brug/stroom?s=${stream}&${q}`, { signal: ctrl.signal, cache: 'no-store' });
         if (!res.ok || !res.body) throw new Error('stroom ' + res.status);
         needKey = true;
-        let got = false;
+        let got = false, lastData = performance.now();
+        // Wifi weg zonder dat de verbinding sluit: dan komt er gewoon niets meer. Na stallMs zelf afbreken.
+        clearInterval(stall);
+        stall = setInterval(() => { if (performance.now() - lastData > stallMs) ctrl.abort(); }, 1000);
         const parse = createUnitParser(u => {
-          if (!got) { got = true; retry = 0; onStatus({ level: 'ok', text: 'Verbonden met de camera.' }); }
+          if (!got) { got = true; retry = 0; onStatus({ level: 'ok', text: 'Verbonden met de camera.', link: 'ok' }); }
           pending.push(u); pump();
         });
         const reader = res.body.getReader();
         for (;;) {
           const { value, done } = await reader.read();
           if (done || stopped) break;
+          lastData = performance.now();
           parse(value);
         }
       } catch (e) {
-        if (stopped) return;
+        if (stopped) { clearInterval(stall); return; }
       }
+      clearInterval(stall);
       if (stopped) return;
       retry = Math.min(retry + 1, 4);
-      const wait = Math.min(10000, 1000 * 2 ** (retry - 1));
-      onStatus({ level: 'warn', text: `Verbinding met de camera weg. Opnieuw verbinden over ${Math.round(wait / 1000)} s…` });
+      const wait = Math.min(10000, retryMs * 2 ** (retry - 1));
+      onStatus({ level: 'warn', text: `Verbinding met de camera weg. Opnieuw verbinden over ${Math.round(wait / 1000)} s…`, link: 'weg' });
       await new Promise(r => setTimeout(r, wait));
     }
   }
   connect();
-  const timeout = setTimeout(() => rejectFirst(new Error('Geen beeld van de camera binnen 15 seconden. Slaapt de camera? Hangt hij aan USB-stroom?')), 15000);
-  try { await first; } finally { clearTimeout(timeout); }
+  const timeout = setTimeout(() => rejectFirst(new Error('Geen beeld van de camera binnen 15 seconden. Slaapt de camera? Hangt hij aan USB-stroom?')), firstFrameMs);
+  const stop = () => { stopped = true; clearInterval(stall); ctrl?.abort(); latest?.close(); latest = null; try { decoder.close(); } catch {} };
+  // Geen eerste beeld: alles netjes stoppen (anders blijft de verbindingslus op de achtergrond doorlopen).
+  try { await first; } catch (e) { stop(); throw e; } finally { clearTimeout(timeout); }
 
   return {
     kind: 'brug',
@@ -152,6 +159,6 @@ export async function openBridgeCamera({ url, token, stream = 'main' }, { onStat
     // Beeld ouder dan 3 s: verbinding hapert.
     get live() { return performance.now() - lastFrameAt < 3000; },
     get lastFrameAge() { return performance.now() - lastFrameAt; },
-    stop() { stopped = true; ctrl?.abort(); latest?.close(); latest = null; try { decoder.close(); } catch {} },
+    stop,
   };
 }
