@@ -147,7 +147,8 @@ function dropLargeBlobs(ds) {
       if (y < h - 1 && !seen[q + w] && cls[q + w] === c) { seen[q + w] = 1; stack.push(q + w); }
     }
     // Een vak is hooguit ±1/3 van de bordstraal lang; een lange smalle streep (balk, kozijn, kabel) is geen vak.
-    if (edge || comp.length > maxArea || Math.max(x1 - x0, y1 - y0) > 0.22 * Math.min(w, h)) for (const q of comp) cls[q] = 0;
+    // Aan de beeldrand alleen grotere stukken weg (muur, balk): een stukje ring dat net in beeld valt blijft staan.
+    if ((edge && comp.length > maxArea * 0.25) || comp.length > maxArea || Math.max(x1 - x0, y1 - y0) > 0.22 * Math.min(w, h)) for (const q of comp) cls[q] = 0;
   }
 }
 
@@ -235,6 +236,19 @@ function ellipseRadius(el, theta) {
   return (-B + Math.sqrt(disc)) / (2 * A);
 }
 
+// Hoek van een beeldpunt in het vlak waarin de ellips een cirkel is (rechtsom, y omlaag, zoals in het beeld).
+function normalizedAngle(el) {
+  const [a, b, c] = el.conic;
+  // Eigenwaarden/vectoren van [[a, b/2], [b/2, c]]: schaal langs de assen zodat de ellips rond wordt.
+  const t = Math.atan2(b, a - c) / 2, ct = Math.cos(t), st = Math.sin(t);
+  const l1 = a * ct * ct + b * ct * st + c * st * st, l2 = a * st * st - b * ct * st + c * ct * ct;
+  const s1 = Math.sqrt(Math.abs(l1)), s2 = Math.sqrt(Math.abs(l2));
+  return p => {
+    const x = p.x - el.cx, y = p.y - el.cy, u = (x * ct + y * st) * s1, v = (-x * st + y * ct) * s2;
+    return Math.atan2(v, u) + t;
+  };
+}
+
 // Kleur langs een gesloten kromme: overgangen rood ↔ groen met subpixel-positie.
 function transitionsAlong(sample, n = 1440) {
   const vals = [];
@@ -278,6 +292,31 @@ function spokePoints(img, model, r) {
     if (dAng > 6 || !okColor) continue;
     const p = model.toImage(r * Math.sin(q.t * 2 * Math.PI), -r * Math.cos(q.t * 2 * Math.PI));
     pts.push({ board: boardPoint(expect, r), img: p, spoke });
+  }
+  return pts;
+}
+
+// Randen van de dubbel- en triplering langs de straal door het midden van elk vak. De spaakpunten leggen alleen de
+// hoeken vast; deze punten leggen de schaal in de straalrichting vast. Binnen- én buitenrand samen heffen een
+// kleurrand die door onscherpte iets uitloopt grotendeels op.
+function ringEdgePoints(img, model) {
+  const pts = [], step = 0.5;
+  const edges = [[RINGS.tIn, RINGS.tOut], [RINGS.dIn, RINGS.dOut]];
+  for (let s = 0; s < 20; s++) {
+    const a = s * 18, sa = Math.sin((a * Math.PI) / 180), ca = Math.cos((a * Math.PI) / 180);
+    const cls = r => { const p = model.toImage(r * sa, -r * ca); return classAt(img, p.x, p.y) !== 0; };
+    for (const [rin, rout] of edges) {
+      // Binnenrand: eerste gekleurde stap van binnenuit; buitenrand: laatste gekleurde stap.
+      let first = null, last = null;
+      for (let r = rin - 8; r <= rout + 8; r += step) if (cls(r)) { if (first === null) first = r; last = r; }
+      if (first === null || first <= rin - 8 || last >= rout + 8) continue;
+      // Tussen de gevonden randen moet het grotendeels gekleurd zijn, en de breedte moet kloppen.
+      const w = last - first + step, expect = rout - rin;
+      if (Math.abs(w - expect) > Math.max(3, expect * 0.35)) continue;
+      for (const [r, board] of [[first - step / 2, rin], [last + step / 2, rout]]) {
+        pts.push({ board: { x: board * sa, y: -board * ca }, img: model.toImage(r * sa, -r * ca) });
+      }
+    }
   }
   return pts;
 }
@@ -351,12 +390,16 @@ function calibrateWith(img, lens) {
   const edge = [];
   for (let k = 0; k < 360; k++) {
     const th = (k * Math.PI) / 180, ux = Math.cos(th), uy = Math.sin(th);
-    let lastHit = -1, gap = 0;
+    let lastHit = -1, gap = 0, exit = -1;
     for (let t = 1; t < Math.max(ds.w, ds.h); t++) {
       const x = Math.round(cx + ux * t), y = Math.round(cy + uy * t);
-      if (x < 0 || y < 0 || x >= ds.w || y >= ds.h) break;
-      if (ds.cls[y * ds.w + x]) { lastHit = t; gap = 0; } else if (lastHit > 0 && ++gap > Math.max(lastHit * 0.6, Math.min(ds.w, ds.h) * 0.25)) break;
+      if (x < 0 || y < 0 || x >= ds.w || y >= ds.h) { exit = t; break; }
+      // Tussen triple- en dubbelring zit bij een schuine camera tot ongeveer 0,9 × de afgelegde afstand zonder kleur.
+      if (ds.cls[y * ds.w + x]) { lastHit = t; gap = 0; } else if (lastHit > 0 && ++gap > Math.max(lastHit * 1.1, Math.min(ds.w, ds.h) * 0.25)) break;
     }
+    // Loopt de straal de rand van het beeld uit zonder dat er na de laatste kleur een flink stuk zwart (de rand van
+    // het bord) te zien was, dan valt de dubbelring hier buiten beeld en is dit geen randpunt.
+    if (exit > 0 && exit - lastHit < Math.max(4, lastHit * 0.25)) continue;
     if (lastHit > 3) edge.push({ x: (cx + ux * lastHit + 0.5) * ds.s, y: (cy + uy * lastHit + 0.5) * ds.s, th });
   }
   let el = fitEllipse(edge);
@@ -396,11 +439,30 @@ function calibrateWith(img, lens) {
   // Welke overgang is spaak 20|1? Het kleurpatroon herhaalt zich elke 36°, dus 10 mogelijkheden. Voor elke
   // mogelijkheid de homografie berekenen en de stand kiezen waarbij de 20 het best boven ligt (bord rechtop).
   const ptOf = q => { const th = q.t * 2 * Math.PI - Math.PI / 2, r = radiusAt(th) * (166 / 170); return { x: el.cx + Math.cos(th) * r, y: el.cy + Math.sin(th) * r }; };
-  const r2g = dbl.map((q, i) => (q.from === 1 && q.to === -1 ? i : -1)).filter(i => i >= 0);
+  // Hoeveel spaken liggen er tussen twee gevonden overgangen? Valt een deel van het bord buiten beeld (of achter
+  // een pijl), dan ontbreken er overgangen; tellen per overgang zou dan de verkeerde spaken koppelen. De hoek in het
+  // 'rondgemaakte' ellipsvlak (affiene benadering van het bord) geeft het aantal stappen van 18°, en de kleuren
+  // zeggen of dat aantal even of oneven moet zijn.
+  const normAng = normalizedAngle(el);
+  const angs = dbl.map(q => normAng(ptOf(q)));
+  const idx = [0];
+  for (let i = 1; i < dbl.length; i++) {
+    let d = ((angs[i] - angs[i - 1]) * 180) / Math.PI; d = ((d % 360) + 360) % 360;
+    let st = Math.max(1, Math.round(d / 18));
+    const odd = dbl[i].from !== dbl[i - 1].from;
+    if ((st % 2 === 1) !== odd) st = d / 18 > st ? st + 1 : Math.max(odd ? 1 : 2, st - 1);
+    idx.push(idx[i - 1] + st);
+  }
+  // Alle tien standen proberen waarbij de kleuren kloppen (even spaak = van rood naar groen). Niet alleen vanaf een
+  // gevonden overgang: de spaak 20|1 kan zelf buiten beeld vallen.
   const cands = [];
-  for (const start of r2g) {
+  for (let o = 0; o < 20; o++) {
+    if (((idx[0] + o) % 2 === 0) !== (dbl[0].from === 1)) continue;
     const pairs = [];
-    for (let k = 0; k < Math.min(20, dbl.length); k++) pairs.push({ board: boardPoint(9 + 18 * k, 166), img: ptOf(dbl[(start + k) % dbl.length]) });
+    for (let j = 0; j < dbl.length; j++) {
+      const k = (idx[j] + o) % 20;
+      pairs.push({ board: boardPoint(9 + 18 * k, 166), img: ptOf(dbl[j]) });
+    }
     const s1 = solveModel(pairs, W, H, 0);
     if (!s1) continue;
     const c = s1.model.toImage(0, 0), top = s1.model.toImage(0, -150);
@@ -412,7 +474,7 @@ function calibrateWith(img, lens) {
   if (!sol) return { ok: false, reason: 'De vakken van het bord zijn niet goed te onderscheiden. Meer licht of de punten zelf zetten.' };
   // 4. Verfijnen langs de echte geprojecteerde cirkels (dubbel- en triplering), en de lens.
   const refine = (model, k1) => {
-    const pts = [...spokePoints(img, model, 166), ...spokePoints(img, model, 103)];
+    const pts = [...spokePoints(img, model, 166), ...spokePoints(img, model, 103), ...ringEdgePoints(img, model)];
     return pts.length >= 12 ? { pts, sol: solveModel(pts, W, H, k1) } : null;
   };
   let best = { ...sol, k1: 0 };
@@ -432,13 +494,17 @@ function calibrateWith(img, lens) {
     let bk = 0, bv = score(0);
     for (const k of [-0.3, -0.2, -0.12, -0.06, -0.03, 0.03, 0.06, 0.12, 0.2]) { const v = score(k); if (v.v < bv.v) { bv = v; bk = k; } }
     for (const step of [0.015, 0.0075]) for (const k of [bk - step, bk + step]) { const v = score(k); if (v.v < bv.v) { bv = v; bk = k; } }
-    if (bk !== 0 && bv.s) {
+    // Alleen een lensvervorming aannemen als die de meting duidelijk beter maakt: de homografie vangt het meeste al
+    // op, en een verkeerde k1 kost aan de rand meer dan hij oplevert.
+    const v0 = score(0).v;
+    if (bk !== 0 && bv.s && bv.v < 0.75 * v0) {
       best = { ...bv.s, k1: bk, pts: best.pts };
       const r = refine(best.model, bk); if (r?.sol) best = { ...r.sol, k1: bk, pts: r.pts };
     }
   }
   const total = best.pts ? best.pts.length : 20;
-  const ok = best.inliers >= 24 && best.error < Math.max(1.5, W / 500);
+  // Een goede kalibratie vindt tot ±120 punten (spaken plus ringranden); onder de 36 is de stand waarschijnlijk fout.
+  const ok = best.inliers >= 36 && best.error < Math.max(1.5, W / 500);
   return {
     ok,
     model: best.model,
