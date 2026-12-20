@@ -722,7 +722,7 @@ enum CameraSelftest {
           if (window.top !== window || !/^\\/(index\\.html)?$/.test(location.pathname)) return;
           window.__okkieCameraSelftest = \(cfg);
           var go = function () {
-            import('./js/autoscore/selftest.js').then(function (m) { return m.run(window.__okkieCameraSelftest); })
+            import(new URL('js/autoscore/selftest.js', location.href).href).then(function (m) { return m.run(window.__okkieCameraSelftest); })
               .catch(function (e) { console.log('OKKIE-CAMERA-SELFTEST ' + JSON.stringify({ ok: false, fout: String(e && e.message || e) })); });
           };
           if (document.readyState === 'complete') go(); else addEventListener('load', go);

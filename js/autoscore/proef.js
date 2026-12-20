@@ -1,7 +1,8 @@
 // OKKIE. AutoScore — praktijkproef (autoscore-proef.html). Gebruikt dezelfde sessie als de app (session.js: vaste
 // kalibratie, herkenning, uittrekken, opnieuw verbinden) en legt per pijl vast: wat de camera zag, wat het werkelijk
 // was, betrouwbaarheid, of de app zou vragen, verwerkingstijd en correcties. Voortgang en beelden staan in
-// IndexedDB op dit toestel, zodat herladen of een lege accu niets kost. Exporteren = ZIP-download.
+// IndexedDB op dit toestel, zodat herladen of een lege accu niets kost. Exporteren = ZIP-download (in de iPhone-app
+// via het deelmenu).
 import { startSession } from './session.js';
 import { loadSettings, calibrationFor } from './settings.js';
 import { nieuweProef, nieuweBeurt, herkendePijl, gemistePijl, uitkomst, geworpen, resultaten, pct, naarCSV, maakZip, exportGegevens } from './proef-data.js';
@@ -375,9 +376,13 @@ async function download(withImages) {
   }
   const zip = maakZip(files);
   const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  const name = `okkie-proef-${stamp}${withImages ? '' : '-gegevens'}.zip`, blob = new Blob([zip], { type: 'application/zip' });
+  // In de iPhone-app werkt een downloadlink niet: via het iOS-deelmenu (Bewaar in Bestanden, AirDrop, WhatsApp).
+  const N = await import('../native.js');
+  if (N.isNative()) { await N.saveFile(name, blob, 'OKKIE. praktijkproef').catch(e => alert(e.message || 'Bewaren lukte niet.')); return; }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
-  a.download = `okkie-proef-${stamp}${withImages ? '' : '-gegevens'}.zip`;
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }

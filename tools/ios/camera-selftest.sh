@@ -45,7 +45,7 @@ run_on() { # $1 = naam, $2 = UDID
   xcrun simctl launch --console-pty --terminate-running-process "$dev" "$BUNDLE" -OKKIECameraSelftest "127.0.0.1:$PORT" -OKKIECameraSelftestSec "$SECONDS_RUN" > "$log" 2>&1 &
   local lpid=$!
   local t=0
-  until grep -aq 'OKKIE-CAMERA-SELFTEST-STAP.*"soort":"sessie"' "$log" || [ $t -ge 90 ]; do sleep 1; t=$((t+1)); done
+  until grep -aq 'OKKIE-CAMERA-SELFTEST-STAP.*"soort":"sessie"' "$log" || grep -aq 'OKKIE-CAMERA-SELFTEST {' "$log" || [ $t -ge 90 ]; do sleep 1; t=$((t+1)); done
   grep -aq '"soort":"sessie"' "$log" || { echo "::error::$name: zelftest kwam niet op gang"; grep -a "⚡️\|OKKIE-CAMERA" "$log" | tail -40; xcrun simctl io "$dev" screenshot "$OUT/$name.png" >/dev/null || true; return 1; }
   # Geheugen (RSS, MB) en processortijd van de app en het webproces, elke 3 s.
   ( while kill -0 "$lpid" 2>/dev/null; do

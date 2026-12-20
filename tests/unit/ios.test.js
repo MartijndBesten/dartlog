@@ -216,9 +216,8 @@ test('AutoScore-camera rechtstreeks: plugin in het project, toestemmingsteksten,
   assert.match(read('tools/ios/check-release.sh'), /-OKKIECameraSelftest\|OKKIE-CAMERA-SELFTEST/);
   const wf = lf(read('.github/workflows/ios.yml'));
   assert.match(wf, /tools\/ios\/camera-selftest\.sh build\/Build\/Products\/Debug-iphonesimulator\/App\.app camera-selftest beide/);
-  // Vanaf de AutoScore-branch: TestFlight alleen intern, App Store Connect alleen status.
-  assert.match(wf, /github\.ref == 'refs\/heads\/claude\/autoscore-dartherkenning' && !inputs\.appstore/);
-  assert.match(wf, /github\.ref == 'refs\/heads\/claude\/autoscore-dartherkenning' && inputs\.asc == 'status'/);
+  // TestFlight en App Store Connect niet vanaf de AutoScore-branch (secrets alleen voor de toegestane branches).
+  assert.doesNotMatch(wf.split('\n  testflight:')[1], /autoscore/);
 });
 
 test('webbuild voor de app: AutoScore-pagina\'s zitten in de app (verborgen tot ontgrendeld), niet op de website', () => {
