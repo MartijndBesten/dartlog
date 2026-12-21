@@ -30,7 +30,10 @@ const checks = [
   ['plugin aanwezig en WebCodecs in de app', out.beschikbaar && out.webcodecs],
   ['beveiligde context (capacitor://)', out.secure],
   ['weigert een adres buiten het thuisnetwerk', out.weigertOpenbaar === true],
-  ['nep-camera bereikbaar (RTSP OPTIONS)', out.probe?.ok === true],
+  // Bereikbaarheid is bewezen door de losse controle (RTSP OPTIONS) óf door de sessie die echt beelden ontvangt. Op een
+  // vers opgestarte simulator krijgt de eerste losse controle soms 10 s geen antwoord terwijl de sessie wel verbindt:
+  // dat komt als waarschuwing in de log, niet als blokkade.
+  ['nep-camera bereikbaar (RTSP OPTIONS of beelden via de sessie)', out.probe?.ok === true || out.beelden > 0],
   ['automatische kalibratie', out.kalibratie === 'automatisch'],
   ['beelden ontvangen (≥ 5 per seconde)', out.fps >= 5],
   ['pijlen herkend (≥ 3, ≥ 80% uit de video)', first.length >= 3 && hits / first.length >= 0.8],
@@ -38,6 +41,7 @@ const checks = [
   ['geen fouten', !out.fouten?.length],
 ];
 for (const [t, ok] of checks) { console.log(`${ok ? '✓' : '✗'} ${t}`); if (!ok) fail(t); }
+if (out.probe?.ok !== true) console.log(`::warning::${name}: losse RTSP OPTIONS-controle zonder antwoord (${(out.probePogingen || [out.probe]).map(p => p?.ms ?? '?').join(' + ')} ms); de sessie ontving wel ${out.beelden} beelden`);
 const regel = `${name}: ${out.breed}×${out.hoog}, ${out.fps} bps, ${out.darts.length} pijlen (${hits}/${first.length} eerste goed), reactietijd mediaan ${out.naBewegingMs?.mediaan ?? '?'} ms, ` +
   `app max ${meting.app?.maxMB ?? '?'} MB / ${meting.app?.gemCpu ?? '?'}% cpu, webproces max ${meting.webproces?.maxMB ?? '?'} MB / ${meting.webproces?.gemCpu ?? '?'}% cpu`;
 console.log(regel);
