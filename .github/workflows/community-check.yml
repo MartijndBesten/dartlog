@@ -2,7 +2,8 @@ name: OKKIE community checks
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'release/**', 'feature/**', feature/okkie-public-community, infra/cloudflare-community]
+    # Alleen main: op de overige branches draaide dezelfde commit al via de pull request.
+    branches: [main]
   pull_request:
     paths:
       - 'cloud/**'
@@ -11,6 +12,11 @@ on:
       - 'js/**'
       - 'tests/unit/**'
       - '.github/workflows/community-check.yml'
+concurrency:
+  # Een nieuwe push stopt de vorige run op dezelfde branch; dat scheelt dubbele runners.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit:
     runs-on: ubuntu-latest

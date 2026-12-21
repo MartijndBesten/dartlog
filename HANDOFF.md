@@ -44,6 +44,8 @@
   - In een TestFlight-build staat het AutoScore-schuifje meteen bij Instellingen (uit); App Store-build ongewijzigd.
   - Logboek en momentopname op de instelpagina gaan in de app via het deelmenu; het logboek zonder camera-adres.
 - **Ontwikkeling gestopt** (opdracht eigenaar, 21 december 2026) tot na de praktijktest met echte darts.
+- **CI (21 december 2026):** `main` (PR #37) samengevoegd in deze branch; de eigen push-trigger `claude/autoscore-**`
+  is vervallen. iOS-build en camera-zelftest voortaan via de pull request of handmatig (`workflow_dispatch`).
 - **Open:** `docs/autoscore/VRAGEN.md`:
   - V5 (fysiek: camera tijdelijk ophangen aan USB-stroom);
   - V4 (stroom);

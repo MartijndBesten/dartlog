@@ -3,9 +3,15 @@ name: OKKIE release checks
 # in GitHub Actions zodat de laptop niet zwaar belast wordt.
 on:
   push:
-    branches: [main, 'release/**', 'feature/**']
+    # Alleen main: op release/** en feature/** draaide dezelfde reeks al via de pull request.
+    branches: [main]
   pull_request:
   workflow_dispatch:
+concurrency:
+  # Een nieuwe push stopt de vorige run op dezelfde branch; dat scheelt dubbele runners.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
