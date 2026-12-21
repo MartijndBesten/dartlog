@@ -66,7 +66,19 @@ async function prepare(csrFile, out) {
   mkdirSync(out, { recursive: true });
   const bid = await bundleId();
   const csrContent = readFileSync(csrFile, 'utf8').replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
-  const cert = (await asc('/certificates', { method: 'POST', body: { data: { type: 'certificates', attributes: { certificateType: 'DISTRIBUTION', csrContent } } } })).data;
+  const request = () => asc('/certificates', { method: 'POST', body: { data: { type: 'certificates', attributes: { certificateType: 'DISTRIBUTION', csrContent } } } });
+  let cert;
+  try { cert = (await request()).data; }
+  catch (e) {
+    // Apple staat maar een paar distributiecertificaten toe; elke CI-run maakt er één. Bij precies die melding één
+    // keer de oude CI-certificaten opruimen (retire: alleen "OKKIE App Store CI …", nooit het nieuwste, nooit als er
+    // een versie bij Apple ligt) en opnieuw proberen. Andere fouten gaan gewoon door.
+    if (!/: 409 /.test(e.message) || !/Distribution certificate/i.test(e.message)) throw e;
+    const all = (await asc('/certificates?filter[certificateType]=DISTRIBUTION&limit=200')).data;
+    console.log(`Limiet distributiecertificaten bereikt (${all.length} aanwezig: ${all.map(c => `${c.id} tot ${String(c.attributes.expirationDate).slice(0, 10)}`).join(', ')}). Oude CI-certificaten opruimen.`);
+    await retire();
+    cert = (await request()).data;
+  }
   // Meteen vastleggen welk certificaat deze run maakte (voor het verslag en voor retire).
   const ids = { certificate: cert.id, serial: cert.attributes.serialNumber, bundle: bid };
   writeFileSync(join(out, 'ids.json'), JSON.stringify(ids));
