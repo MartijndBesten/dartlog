@@ -58,7 +58,7 @@ interne testgroep. Geen App Store, geen merge naar `main`, geen verruiming van r
 AutoScore standaard uit, beschikbaarheid in TestFlight controleren. Verwerkt in `TESTFLIGHT.md`; upload geblokkeerd,
 zie V7.
 
-## V7 — Oude CI-distributiecertificaten intrekken (toestemming) · open · 21 december 2026
+## V7 — Oude CI-distributiecertificaten intrekken (toestemming) · verwerkt · 21 december 2026
 **Vraag:** mag de workflow de oude, tijdelijke CI-certificaten bij Apple intrekken, zodat er een nieuw certificaat voor
 build 1.13.0 kan worden gemaakt?
 **Waarom:** elke TestFlight-run maakt een tijdelijk distributiecertificaat. Die blijven bewust geldig (ITMS-90035 bij
@@ -71,4 +71,8 @@ blijven staan. De live App Store-versie (1.12.0) blijft werken: Apple onderteken
 Voorbereid (nog niet gepusht): bij precies deze melding één keer `retire`, daarna opnieuw proberen.
 **Alternatief:** zelf in developer.apple.com → Certificates de oude certificaten "Apple Distribution" van de CI
 intrekken; daarna start ik de build opnieuw.
+**Antwoord (eigenaar, 21 december 2026):** toestemming voor het pushen en starten van de run met het eenmalig
+opruimen. **Verwerkt:** ingetrokken CI-certificaten `88RRWW9U5S`, `YQXC3KY5SF` (run 50742401954) en `3NS2U8UTM5`
+(run 50762341580); daarna 1.13.0 (95) geüpload. Live 1.12.0 en de oudere TestFlight-builds staan nog op
+`READY_FOR_SALE` / `IN_BETA_TESTING` (status gecontroleerd). Zie `TESTFLIGHT.md`.
 

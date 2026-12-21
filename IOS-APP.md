@@ -191,6 +191,8 @@ testmodus. Schermafbeeldingen, logs en `uitests.xcresult` staan als artefact bij
   TestFlight-job, en worden nooit afgedrukt (vooraf gecontroleerd op vorm, zonder waarden te tonen).
 - Per run een Apple Distribution-certificaat en App Store-profiel. **Die blijven na de upload geldig:** Apple controleert
   de handtekening opnieuw bij het indienen (een ingetrokken certificaat gaf bij build 33 ITMS-90035 *Invalid Signature*).
+  Sinds 21 december 2026 ruimt `prepare` bij Apples limietmelding (409) zelf eenmalig op met `retire` (toestemming
+  eigenaar, AutoScore-V7). p12 vast in 3DES/SHA1: de runner heeft OpenSSL 4.1.1, waarvan de standaard-p12 macOS niet leest.
   Opruimen alleen met `node tools/ios/asc-signing.mjs retire` (zelfde secrets) nadat een versie live staat: alleen
   certificaten van profielen "OKKIE App Store CI …", nooit het nieuwste, en het weigert zolang een versie bij Apple ligt
   of met een build klaarstaat. Je eigen certificaten en profielen worden nooit aangeraakt.

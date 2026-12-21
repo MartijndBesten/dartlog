@@ -6,11 +6,12 @@ Toestemming eigenaar: 21 december 2026 (VRAGEN V6).
 ## Buildgegevens
 | | |
 |---|---|
-| Versie / build | 1.13.0 (83) |
-| Branch / commit | `release/autoscore-1.13.0` @ `2e07c98` (gelijk aan `claude/autoscore-dartherkenning` op dat moment) |
-| Workflow | Actions → *OKKIE iPhone-app* → run 50734883170 (handmatig: TestFlight aan, App Store uit, versie 1.13.0, updatetest aan) |
+| Versie / build | **1.13.0 (95)** |
+| Branch / commit | `release/autoscore-1.13.0` @ `031aad9` (gelijk aan `claude/autoscore-dartherkenning` op dat moment) |
+| Workflow | Actions → *OKKIE iPhone-app* → run 50762341580 (handmatig: TestFlight aan, App Store uit, versie 1.13.0); geüpload 21 december 2026 09:24 UTC |
 | Doelgroep | `testFlightInternalTestingOnly`: alleen interne test, kan niet aan een App Store-versie worden gekoppeld |
-| Status in TestFlight | **nog niet geüpload** (21 december 2026): simulatortests en update 1.8.0 → 1.13.0 groen, maar Apple weigerde een nieuw distributiecertificaat (409, limiet bereikt). Zie VRAGEN V7. |
+| Status in TestFlight | **beschikbaar voor interne test** — gecontroleerd 21 december 2026 met `asc=status` (run 50771118958, alleen lezen): verwerking `VALID`, doelgroep `INTERNAL_ONLY`, `internalBuildState` `IN_BETA_TESTING`. Groep *OKKIE intern*: intern, toegang tot alle builds. Geen App Store-versie 1.13.0 aangemaakt; 1.12.0 blijft `READY_FOR_SALE`. |
+| Tests in de uploadrun | compileren, rooktest (4 scenario's), XCUITests 10/10, Release zonder testmodus, camera-zelftest nieuw + oud toestel; update 1.8.0 → 1.13.0 met gegevens in run 50734883170 (zelfde app-code) |
 
 Wat anders is dan de App Store-versie 1.12.0:
 - de IP-camera rechtstreeks in de app (plugin `OkkieCamera`), zie `IPHONE.md`;
@@ -21,7 +22,16 @@ Wat anders is dan de App Store-versie 1.12.0:
   gelaten: geen wijziging van het versienummer op de ontwikkelbranch.
 - *Logboek bewaren* en *Momentopname bewaren* werken in de app via het deelmenu; het logboek bevat geen camera-adres.
 
-Een eerste run (50734457728, build 81) is vóór de upload afgebroken om die laatste twee punten nog mee te nemen.
+Weg naar de upload (21 december 2026):
+- run 50734457728 (build 81): bewust afgebroken om de laatste twee punten nog mee te nemen;
+- run 50734883170 (build 83): tests en update-test groen; Apple weigerde een nieuw distributiecertificaat (limiet).
+  Na toestemming (V7) ruimt `asc-signing.mjs prepare` bij die melding eenmalig oude CI-certificaten op (`retire`);
+- run 50742401954 (build 86): het verse oude simulatortoestel startte de app niet; na herstart van de job:
+  opruimen gelukt (2 CI-certificaten), maar macOS kon de p12 niet lezen (runner nu OpenSSL 4.1.1) → p12 vast in
+  3DES/SHA1;
+- run 50751663864 (89) en 50756663013 (92): camera-zelftest op het verse oude toestel: eerste RTSP-controle zonder
+  antwoord terwijl de sessie wel werkte → app-start en controle herhalen; beelden via de sessie tellen als bewijs;
+- run 50762341580 (build 95): alles groen, geüpload (opruimen: 1 CI-certificaat).
 
 Bestaande gegevens: de app wordt over de bestaande installatie heen gezet. Spelers, trainingen en instellingen blijven
 staan. De update van 1.8.0 met gegevens naar deze build is in dezelfde run in de simulator getest (job *Update 1.8.0 →

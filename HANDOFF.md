@@ -35,29 +35,29 @@
   - de simulator ving twee fouten die Chromium niet zag (WebKit en `drawImage` met bronrechthoek; import in het
     zelftestscript), beide opgelost.
   - **Nog geen test met de echte camera of een echte iPhone.**
-- **TestFlight (21 december 2026, V6 akkoord):** branch `release/autoscore-1.13.0` @ `2e07c98`, run 50734883170
-  (build 83): simulatortests, camera-zelftest en update 1.8.0 → 1.13.0 groen. **Upload geblokkeerd:** Apple weigert
-  een nieuw distributiecertificaat (limiet; oude CI-certificaten nooit opgeruimd). Toestemming om die in te trekken:
-  **VRAGEN V7**. Buildgegevens en instructie voor de LSC-camera: `docs/autoscore/TESTFLIGHT.md`.
+- **TestFlight (21 december 2026, V6 en V7 akkoord): 1.13.0 (95) staat in TestFlight voor de interne groep**
+  (*OKKIE intern*; `INTERNAL_ONLY`, `IN_BETA_TESTING`, gecontroleerd met `asc=status`). Branch
+  `release/autoscore-1.13.0` @ `031aad9`, run 50762341580. Geen App Store-versie, niet naar `main`. Buildgegevens,
+  het hele traject en de instructie voor de LSC-camera: `docs/autoscore/TESTFLIGHT.md`.
+  - Onderweg opgelost: certificaatlimiet (eenmalig `retire` bij die melding), p12 onleesbaar door OpenSSL 4.1.1 op de
+    runner (nu vast 3DES/SHA1), camera-zelftest robuust op een vers oud simulatortoestel.
   - In een TestFlight-build staat het AutoScore-schuifje meteen bij Instellingen (uit); App Store-build ongewijzigd.
   - Logboek en momentopname op de instelpagina gaan in de app via het deelmenu; het logboek zonder camera-adres.
-- **Ontwikkeling gestopt** (opdracht eigenaar, 21 december 2026) tot na de praktijktest met echte darts. Alleen de
-  TestFlight-upload (na V7) en de controle daarvan staan nog open.
+- **Ontwikkeling gestopt** (opdracht eigenaar, 21 december 2026) tot na de praktijktest met echte darts.
 - **Open:** `docs/autoscore/VRAGEN.md`:
-  - V7 (toestemming oude CI-certificaten intrekken);
   - V5 (fysiek: camera tijdelijk ophangen aan USB-stroom);
   - V4 (stroom);
   - V1 (alleen voor de beugel).
 - **Volgende stap:**
-  1. na V7: interne TestFlight-build 1.13.0 opnieuw starten (Actions → OKKIE iPhone-app → *Use workflow from*
-     `release/autoscore-1.13.0` → TestFlight aan, versie `1.13.0`), daarna ASC-status (`asc=status`) controleren;
-  2. na V5: positie bepalen, kalibreren en de proef van 100 pijlen, vanaf de iPhone of de laptop;
-  3. de ZIP analyseren (`tools/autoscore/proef-analyse.mjs --opnieuw`) en de motor verbeteren op echte beelden;
-  4. een acceptatieproef van 300–400 pijlen;
-  5. het beugelontwerp na de bewezen positie.
+  1. eigenaar: TestFlight 1.13.0 installeren, camera koppelen (`TESTFLIGHT.md`), positie bepalen en de proef van 100
+     pijlen vanaf de iPhone (V5);
+  2. de ZIP analyseren (`tools/autoscore/proef-analyse.mjs --opnieuw`) en de motor verbeteren op echte beelden;
+  3. een acceptatieproef van 300–400 pijlen;
+  4. het beugelontwerp na de bewezen positie.
 - **Bouwstenenbibliotheek (workbench):** beoordeeld. De camerabrug en de iOS-plugin (RTSP naar WebCodecs zonder
   dependencies) worden pas een kaart als ze met de echte camera bewezen zijn.
-- **Volgende actor:** eigenaar (V7, daarna V5 en de praktijktest), daarna AI (TestFlight-upload, analyse van de proef).
+- **Volgende actor:** eigenaar (TestFlight installeren, camera koppelen volgens `TESTFLIGHT.md`, praktijktest), daarna
+  AI (analyse van de proef-ZIP).
 
 ## Bezoekersteller in de webapp (16 november 2026, opdracht Martijn)
 - `tools/build-app-site.mjs` zet `<script defer src="https://dashboard.denckh.nl/s.js" data-brand="okkie">` in de head
