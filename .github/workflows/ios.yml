@@ -19,19 +19,13 @@ on:
     # commit. Gemeten 14-21 december: 22 iOS-runs, waarvan het merendeel drievoudig (featurebranch, push
     # op de releasebranch en een handmatige dispatch) — 497 macOS-minuten in zeven dagen.
     branches: [main]
+    # Alleen native bron. De weblaag (js, css, index.html, community, uitleg, vrienden, icons) wordt door
+    # Capacitor in de app gebundeld, maar verandert de Swift-code niet; die laag is al gedekt door de
+    # browsertests op Linux (release-check, community-check, kids-guide-e2e). Een webwijziging start dus
+    # geen macOS-build meer. Vóór TestFlight of de App Store draait de volledige simulatortest alsnog,
+    # want die route loopt via workflow_dispatch.
     paths:
       - 'ios/**'
-      - 'js/**'
-      - 'css/**'
-      - 'index.html'
-      - 'autoscore.html'
-      - 'autoscore-proef.html'
-      - 'tests/fixtures/autoscore/**'
-      - 'tools/camerabrug/**'
-      - 'community/**'
-      - 'uitleg/**'
-      - 'vrienden/**'
-      - 'icons/**'
       - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'

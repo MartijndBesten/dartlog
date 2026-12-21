@@ -6,6 +6,8 @@ on:
     # Alleen main: op release/** en feature/** draaide dezelfde reeks al via de pull request.
     branches: [main]
   pull_request:
+    # ready_for_review erbij: een draft draait de zware reeks niet (zie de poort hieronder).
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 concurrency:
   # Een nieuwe push stopt de vorige run op dezelfde branch; dat scheelt dubbele runners.
@@ -15,7 +17,42 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  poort:
+    # Werkwijze: werkwijze/CICD_STRATEGIE.md §3a in de workbench.
+    name: Moet de volledige reeks draaien?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      draaien: ${{ steps.besluit.outputs.draaien }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with:
+          fetch-depth: 2
+      - id: zelfde
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/kosten-ci/zelfde-code.mjs
+      - id: besluit
+        env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+          EVENT: ${{ github.event_name }}
+          OVERSLAAN: ${{ steps.zelfde.outputs.overslaan }}
+        run: |
+          if [ "$EVENT" = "pull_request" ] && [ "$DRAFT" = "true" ]; then
+            echo "Draft pull request: de volledige reeks draait pas bij 'ready for review'."
+            echo "draaien=false" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "push" ] && [ "$OVERSLAAN" = "true" ]; then
+            echo "Dezelfde code is al getest op de pull request."
+            echo "draaien=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "draaien=true" >> "$GITHUB_OUTPUT"
+          fi
+
   browser:
+    needs: poort
+    if: needs.poort.outputs.draaien == 'true'
     name: Browsertests (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -44,6 +81,8 @@ jobs:
           retention-days: 7
 
   upgrade:
+    needs: poort
+    if: needs.poort.outputs.draaien == 'true'
     name: Update vanaf de live versie (main) met bestaande gegevens
     runs-on: ubuntu-latest
     timeout-minutes: 15
