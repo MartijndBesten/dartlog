@@ -57,7 +57,7 @@ on:
         options: [geen, status, voorbereiden, indienen]
         default: geen
       versie:
-        description: 'Versie voor voorbereiden/indienen (bijv. 1.10.0)'
+        description: 'Versie voor voorbereiden/indienen (bijv. 1.10.0); met TestFlight: versienummer van de testbuild (leeg = package.json)'
         type: string
         default: ''
       build:
@@ -174,6 +174,13 @@ jobs:
           BIN=build-release/Build/Products/Release-iphonesimulator/App.app/App
           test -f "$BIN"
           tools/ios/check-release.sh "$BIN" build/Build/Products/Debug-iphonesimulator/App.app/App.debug.dylib build/Build/Products/Debug-iphonesimulator/App.app/App
+      - name: AutoScore-camera rechtstreeks (zelftest, gesimuleerd)
+        if: steps.reikwijdte.outputs.volledig == 'true'
+        # Echte plugin OkkieCamera in de Debug-build tegen een nep-camera met een gerenderde video: verbinden,
+        # kalibreren, herkennen, camera 7 s weg en vanzelf terug; geheugen en processor als indicatie. Op de nieuwste
+        # iPhone-simulator en op het oudste beschikbare toestel/iOS (minimaal 16.4). Zie tools/ios/camera-selftest.sh.
+        timeout-minutes: 15
+        run: tools/ios/camera-selftest.sh build/Build/Products/Debug-iphonesimulator/App.app camera-selftest beide
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -184,7 +191,8 @@ jobs:
             uitests.log
             uitests.xcresult
             build-release.log
-          # Bij een run zonder de volledige simulatorreeks bestaan uitests.* en smoke/ niet; dat is geen fout.
+            camera-selftest/
+          # Bij een run zonder de volledige simulatorreeks bestaan uitests.*, smoke/ en camera-selftest/ niet; dat is geen fout.
           if-no-files-found: ignore
           retention-days: 14
 
@@ -226,9 +234,10 @@ jobs:
           node tools/ios/asc-signing.mjs prepare "$SIGN/csr.pem" "$SIGN"
           openssl x509 -inform DER -in "$SIGN/distribution.cer" -out "$SIGN/distribution.pem"
           P12PASS=$(openssl rand -hex 16)
-          # OpenSSL 3 maakt standaard een p12 die macOS niet kan lezen: dan -legacy. LibreSSL (macOS) kent die optie niet.
-          LEGACY=""; if openssl version | grep -q '^OpenSSL 3'; then LEGACY="-legacy"; fi
-          openssl pkcs12 -export $LEGACY -inkey "$SIGN/key.pem" -in "$SIGN/distribution.pem" -out "$SIGN/dist.p12" -passout pass:$P12PASS
+          # OpenSSL 3 en nieuwer maken standaard een p12 (AES, SHA-256-MAC) die macOS niet kan lezen ("MAC verification
+          # failed"). Daarom expliciet 3DES met SHA1-MAC: werkt in OpenSSL 3/4 zonder legacy-provider en in LibreSSL.
+          openssl version
+          openssl pkcs12 -export -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -inkey "$SIGN/key.pem" -in "$SIGN/distribution.pem" -out "$SIGN/dist.p12" -passout pass:$P12PASS
           KC="$SIGN/okkie.keychain-db"; KCPASS=$(openssl rand -hex 16)
           security create-keychain -p "$KCPASS" "$KC"
           security set-keychain-settings -lut 3600 "$KC"
@@ -249,8 +258,15 @@ jobs:
       - name: Webbestanden en Capacitor sync
         run: node tools/build-ios-web.mjs && npx cap sync ios
       - name: Archief maken (Release, Apple Distribution)
+        env:
+          # Een interne testbuild vóór de volgende release (de vorige versie staat al in de App Store en is gesloten).
+          VERSIE_IN: ${{ inputs.versie }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          if [ -n "$VERSIE_IN" ]; then
+            [[ "$VERSIE_IN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::versie '$VERSIE_IN' is geen x.y.z"; exit 1; }
+            VERSION="$VERSIE_IN"
+          fi
           python3 tools/ios/manual-signing.py ios/App/App.xcodeproj/project.pbxproj "$PROFILE_NAME" "$TEAM_ID"
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \

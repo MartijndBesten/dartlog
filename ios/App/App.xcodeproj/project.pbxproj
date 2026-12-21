@@ -21,6 +21,7 @@
 		0C1E0B00B0E5A1C4D000000F /* Fixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1E0B00B0E5A1C4D000000E /* Fixture.swift */; };
 		0C1E0B00B0E5A1C4D0000011 /* AppStoreScreenshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1E0B00B0E5A1C4D0000010 /* AppStoreScreenshots.swift */; };
 		0C1E0B00B0E5A1C4D0000013 /* ScreenshotFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1E0B00B0E5A1C4D0000012 /* ScreenshotFixture.swift */; };
+		0C1E0C00B0E5A1C4D0000002 /* OkkieCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1E0C00B0E5A1C4D0000001 /* OkkieCamera.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -51,6 +52,7 @@
 		0C1E0B00B0E5A1C4D0000010 /* AppStoreScreenshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshots.swift; sourceTree = "<group>"; };
 		0C1E0B00B0E5A1C4D0000012 /* ScreenshotFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotFixture.swift; sourceTree = "<group>"; };
 		0C1E0B00B0E5A1C4D0000003 /* OKKIEUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OKKIEUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		0C1E0C00B0E5A1C4D0000001 /* OkkieCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkkieCamera.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +97,7 @@
 			isa = PBXGroup;
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
+				0C1E0C00B0E5A1C4D0000001 /* OkkieCamera.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -233,6 +236,7 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				0C1E0C00B0E5A1C4D0000002 /* OkkieCamera.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

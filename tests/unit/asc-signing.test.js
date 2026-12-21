@@ -102,3 +102,30 @@ test('importeren voert niets uit (ook niet met "prepare" op de opdrachtregel van
   await new Promise(r => setTimeout(r, 50));
   assert.deepEqual(calls, [], 'geen enkele API-aanroep bij importeren');
 });
+
+test('prepare: bij de limiet van distributiecertificaten één keer oude CI-certificaten opruimen en opnieuw proberen', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'asc-'));
+  writeFileSync(join(dir, 'csr.pem'), '-----BEGIN CERTIFICATE REQUEST-----\nQUJD\n-----END CERTIFICATE REQUEST-----\n');
+  const base = retireApi([V('READY_FOR_SALE', '1.12.0')]);
+  let posts = 0;
+  const flow = limitTwice => (m, p, body) => {
+    if (p.startsWith('/bundleIds?')) return { body: { data: [{ id: 'B1', attributes: { identifier: 'nl.denckh.okkie' } }] } };
+    if (m === 'POST' && p === '/certificates') {
+      posts++;
+      if (posts === 1 || limitTwice) return { status: 409, body: { errors: [{ status: '409', code: 'ENTITY_ERROR', detail: 'You already have a current Distribution certificate or a pending certificate request.' }] } };
+      return { body: { data: { id: 'C-NU', attributes: { serialNumber: 'S1', certificateContent: Buffer.from('cer').toString('base64') } } } };
+    }
+    if (p.startsWith('/certificates?')) return { body: { data: [{ id: 'C-OUD', attributes: { expirationDate: '2027-11-01T00:00:00Z' } }, { id: 'C-NIEUW', attributes: { expirationDate: '2027-11-07T00:00:00Z' } }] } };
+    if (m === 'POST' && p === '/profiles') return { body: { data: { id: 'P-NU', attributes: { profileContent: Buffer.from('prof').toString('base64') } } } };
+    return base(m, p, body);
+  };
+  calls = []; posts = 0; api = flow(false);
+  await importRun('prepare', join(dir, 'csr.pem'), dir);
+  assert.deepEqual(calls.filter(c => c.startsWith('DELETE')), ['DELETE /certificates/C-OUD', 'DELETE /profiles/P-OUD']);
+  assert.equal(calls.filter(c => c === 'POST /certificates').length, 2);
+  assert.equal(JSON.parse(readFileSync(join(dir, 'ids.json'), 'utf8')).certificate, 'C-NU');
+  // Blijft de limiet staan, dan geen eindeloze lus: één herhaling, daarna de fout.
+  calls = []; posts = 0; api = flow(true);
+  await assert.rejects(() => importRun('prepare', join(dir, 'csr.pem'), dir), /409/);
+  assert.equal(calls.filter(c => c === 'POST /certificates').length, 2);
+});

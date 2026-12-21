@@ -36,12 +36,19 @@ class OKKIEBridgeViewController: CAPBridgeViewController {
         OKKIERouter()
     }
 
+    // Eigen plugins van de app (staan niet in CapApp-SPM, dat beheert de Capacitor-CLI).
+    // OkkieCamera: IP-camera rechtstreeks voor AutoScore (OkkieCamera.swift). Doet niets tot AutoScore hem start.
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(OkkieCameraPlugin())
+    }
+
     // Het testscript hier toevoegen en NIET in webViewConfiguration(for:): Capacitor vervangt daarna de
     // userContentController door die van de bridge (CAPBridgeViewController.prepareWebView), waardoor een script dat
     // daar is toegevoegd nooit geladen wordt. Gevonden op 1 november 2026: de netwerkblokkade werkte daardoor niet.
     override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
         #if DEBUG
         UITestMode.install(into: configuration)
+        CameraSelftest.install(into: configuration)
         #endif
         return super.webView(with: frame, configuration: configuration)
     }

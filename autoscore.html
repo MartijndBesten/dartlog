@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="nl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OKKIE. AutoScore · diagnose en camerapositie</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#07120d">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/autoscore.css">
+</head>
+<body class="as-lab">
+  <main class="as-wrap">
+    <header class="as-head">
+      <a class="as-back" href="./" aria-label="Terug naar OKKIE.">‹</a>
+      <div>
+        <h1>AutoScore <span class="as-tag">testversie</span></h1>
+        <p class="as-sub">Diagnose en camerapositie. Beelden blijven op dit toestel.</p>
+      </div>
+    </header>
+
+    <section class="as-card" aria-labelledby="as-src-h">
+      <h2 id="as-src-h">Camera</h2>
+      <div class="as-row">
+        <label class="as-field">Bron
+          <select id="as-source"></select>
+        </label>
+        <button id="as-start" class="as-btn primary">Camera starten</button>
+        <button id="as-stop" class="as-btn" hidden>Stoppen</button>
+      </div>
+      <div id="as-bridge" class="as-row" hidden>
+        <label class="as-field grow">Adres van de camerabrug
+          <input id="as-bridge-url" type="url" inputmode="url" placeholder="http://pc-naam.local:8787" autocomplete="off">
+        </label>
+        <label class="as-field">Code
+          <input id="as-bridge-token" type="password" autocomplete="off" placeholder="toegangscode">
+        </label>
+        <label class="as-field">Beeld
+          <select id="as-bridge-stream"><option value="main">scherp (hoofdbeeld)</option><option value="sub">licht (substroom)</option></select>
+        </label>
+      </div>
+      <div id="as-ipcam" class="as-row" hidden>
+        <label class="as-field grow">Adres van de camera
+          <input id="as-ipcam-host" type="text" inputmode="decimal" placeholder="192.168.1.40" autocomplete="off" autocapitalize="off" spellcheck="false" data-testid="autoscore-ipcam-host">
+        </label>
+        <label class="as-field">Beeld
+          <select id="as-ipcam-stream"><option value="main">scherp (hoofdbeeld)</option><option value="sub">licht (substroom)</option></select>
+        </label>
+        <button id="as-ipcam-scan" class="as-btn" type="button" data-testid="autoscore-ipcam-scan">Zoek camera</button>
+      </div>
+      <div id="as-ipcam-found" class="as-row" hidden></div>
+      <p id="as-src-msg" class="as-msg" role="status"></p>
+    </section>
+
+    <section class="as-card as-live" aria-labelledby="as-live-h">
+      <div class="as-live-head">
+        <h2 id="as-live-h">Live beeld</h2>
+        <div class="as-toggles">
+          <label><input type="checkbox" id="as-show-board" checked> Ringen</label>
+          <label><input type="checkbox" id="as-show-darts" checked> Inslagen</label>
+          <label><input type="checkbox" id="as-show-roi"> Werkgebied</label>
+        </div>
+      </div>
+      <div class="as-stage">
+        <canvas id="as-canvas" width="960" height="540" aria-label="Camerabeeld met herkenning"></canvas>
+        <p id="as-empty" class="as-empty">Start de camera om het beeld te zien.</p>
+      </div>
+      <p id="as-live-msg" class="as-msg" role="status"></p>
+    </section>
+
+    <section class="as-card" aria-labelledby="as-pos-h">
+      <h2 id="as-pos-h">Camerapositie</h2>
+      <p id="as-advice" class="as-advice">Start de camera.</p>
+      <ul id="as-metrics" class="as-metrics"></ul>
+    </section>
+
+    <section class="as-card" aria-labelledby="as-cal-h">
+      <h2 id="as-cal-h">Kalibratie</h2>
+      <p id="as-cal-msg" class="as-msg">Nog geen kalibratie voor deze camera.</p>
+      <div class="as-row wrap">
+        <button id="as-auto" class="as-btn primary" disabled>Bord automatisch herkennen</button>
+        <button id="as-manual" class="as-btn" disabled>Punten zelf zetten</button>
+        <button id="as-verify" class="as-btn" disabled>Opgeslagen kalibratie controleren</button>
+        <button id="as-save" class="as-btn" disabled>Opslaan</button>
+      </div>
+      <p id="as-manual-help" class="as-hint" hidden>Sleep de vier punten naar de buitenrand van de dubbelring, midden in de 20, 6, 3 en 11. Tik daarna op Opslaan.</p>
+    </section>
+
+    <section class="as-card" aria-labelledby="as-det-h">
+      <h2 id="as-det-h">Herkenning testen</h2>
+      <div class="as-row wrap">
+        <button id="as-detect" class="as-btn primary" disabled>Herkenning starten</button>
+        <button id="as-reset" class="as-btn" disabled>Bord is leeg</button>
+        <label class="as-field">Vragen onder
+          <select id="as-ask"><option value="0.7">70%</option><option value="0.8" selected>80%</option><option value="0.9">90%</option></select>
+        </label>
+      </div>
+      <div class="as-turn" aria-live="polite">
+        <div class="as-slot" id="as-slot-0">–</div><div class="as-slot" id="as-slot-1">–</div><div class="as-slot" id="as-slot-2">–</div>
+        <div class="as-total"><span id="as-total">0</span><small>totaal</small></div>
+      </div>
+      <p id="as-state" class="as-msg" role="status"></p>
+      <table class="as-table" aria-label="Gevonden pijlen">
+        <thead><tr><th>#</th><th>Score</th><th>Zeker</th><th>Of</th><th>Opmerking</th><th>ms</th></tr></thead>
+        <tbody id="as-darts"></tbody>
+      </table>
+      <details class="as-log"><summary>Gebeurtenissen</summary><ol id="as-log"></ol></details>
+      <div class="as-row wrap">
+        <button id="as-snap" class="as-btn" disabled>Momentopname bewaren</button>
+        <button id="as-export" class="as-btn">Logboek bewaren</button>
+      </div>
+      <p class="as-hint">Momentopname en logboek worden alleen op dit toestel opgeslagen (download). Het logboek bevat geen beelden.</p>
+    </section>
+
+    <section class="as-card" aria-labelledby="as-proef-h">
+      <h2 id="as-proef-h">Praktijkproef</h2>
+      <p class="as-hint">Kalibratie opgeslagen? Gooi 100 pijlen en bevestig na elke beurt wat de camera zag. OKKIE meet herkenning, bevestigingen, stille fouten, uittrekken en vertraging.</p>
+      <div class="as-row"><a class="as-btn primary" href="./autoscore-proef.html" data-testid="autoscore-proef">Praktijkproef openen</a></div>
+    </section>
+  </main>
+  <script type="module" src="js/autoscore/lab.js"></script>
+</body>
+</html>

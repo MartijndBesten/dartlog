@@ -35,7 +35,14 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Alleen als je zelf een foto toevoegt aan een melding bij Hulp &amp; feedback.</string>
+	<string>Alleen als je zelf een foto toevoegt aan een melding bij Hulp &amp; feedback, of als je AutoScore aanzet met de camera van deze telefoon. Beelden blijven op je telefoon.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Alleen als je AutoScore met een eigen camera gebruikt: OKKIE. haalt het beeld rechtstreeks bij die camera in je thuisnetwerk op. Beelden blijven op je telefoon.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Om je scorekaart als foto te bewaren als je daar zelf voor kiest.</string>
 	<key>UIApplicationSceneManifest</key>

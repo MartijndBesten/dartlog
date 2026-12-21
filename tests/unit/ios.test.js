@@ -188,3 +188,43 @@ test('UI-testmodus wordt geladen waar Capacitor hem niet weggooit, en elke test 
   assert.match(tests, /app\.launch\(\)\n\s+self\.app = app\n\s+assertTestModeActive\(app\)/);
   assert.match(lf(readFileSync(new URL('../../tools/ios/check-release.sh', import.meta.url), 'utf8')), /okkie-uitest-actief/);
 });
+
+test('AutoScore-camera rechtstreeks: plugin in het project, toestemmingsteksten, alleen thuisnetwerk, zelftest alleen in Debug', () => {
+  // Uitleg bij het lokale netwerk (anders weigert iOS de verbinding met de camera) en ATS voor adressen in huis.
+  assert.ok(key('NSLocalNetworkUsageDescription')[1]?.length > 40);
+  assert.match(plist, /<key>NSAppTransportSecurity<\/key>\s*<dict>\s*<key>NSAllowsLocalNetworking<\/key>\s*<true\/>\s*<\/dict>/);
+  assert.doesNotMatch(plist, /NSAllowsArbitraryLoads/, 'geen vrijbrief voor internet');
+  assert.match(pbx, /OkkieCamera\.swift in Sources/);
+  const scene = lf(read('ios/App/App/SceneDelegate.swift'));
+  assert.match(scene, /override func capacitorDidLoad\(\) \{\n\s+bridge\?\.registerPluginInstance\(OkkieCameraPlugin\(\)\)/);
+  const swift = lf(read('ios/App/App/OkkieCamera.swift'));
+  assert.match(swift, /public let jsName = "OkkieCamera"/);
+  // TestFlight herkend aan de sandbox-bon (alleen om het AutoScore-schuifje te tonen; AutoScore blijft uit).
+  assert.match(swift, /appStoreReceiptURL\?\.lastPathComponent == "sandboxReceipt"/);
+  // Alleen 10/8, 172.16/12 en 192.168/16; 127.0.0.1 uitsluitend in Debug (zelftest).
+  const allowed = swift.match(/static func isAllowedCamera[\s\S]*?\n    \}\n/)[0];
+  assert.match(allowed, /p\[0\] == 10/);
+  assert.match(allowed, /p\[0\] == 172 && \(16\.\.\.31\)\.contains\(p\[1\]\)/);
+  assert.match(allowed, /p\[0\] == 192 && p\[1\] == 168/);
+  assert.match(allowed, /#if DEBUG\n\s+if ip == "127\.0\.0\.1" \{ return true \}\n\s+#endif/);
+  // De webserver luistert alleen op het toestel zelf en vraagt een code.
+  assert.match(swift, /requiredLocalEndpoint = NWEndpoint\.hostPort\(host: "127\.0\.0\.1"/);
+  assert.match(swift, /guard query\["code"\] == code/);
+  assert.match(swift, /private static let origins: Set<String> = \["capacitor:\/\/localhost"\]/);
+  // Zelftest en zijn startargument alleen binnen #if DEBUG; Release-controle kent de markeringen.
+  const outside = swift.replace(/#if DEBUG\n[\s\S]*?#endif/g, '');
+  assert.doesNotMatch(outside, /CameraSelftest|OKKIECameraSelftest|OKKIE-CAMERA-SELFTEST/);
+  assert.doesNotMatch(scene.replace(/#if DEBUG\n[\s\S]*?#endif/g, ''), /CameraSelftest/);
+  assert.match(read('tools/ios/check-release.sh'), /-OKKIECameraSelftest\|OKKIE-CAMERA-SELFTEST/);
+  const wf = lf(read('.github/workflows/ios.yml'));
+  assert.match(wf, /tools\/ios\/camera-selftest\.sh build\/Build\/Products\/Debug-iphonesimulator\/App\.app camera-selftest beide/);
+  // TestFlight en App Store Connect niet vanaf de AutoScore-branch (secrets alleen voor de toegestane branches).
+  assert.doesNotMatch(wf.split('\n  testflight:')[1], /autoscore/);
+});
+
+test('webbuild voor de app: AutoScore-pagina\'s zitten in de app (verborgen tot ontgrendeld), niet op de website', () => {
+  execFileSync(process.execPath, [join(root, 'tools/build-ios-web.mjs')], { cwd: root, stdio: 'pipe' });
+  for (const f of ['autoscore.html', 'autoscore-proef.html', 'js/autoscore/app-camera.js', 'js/autoscore/selftest.js'])
+    assert.ok(existsSync(join(root, 'dist-ios', f)), f);
+  assert.doesNotMatch(read('tools/app-files.mjs'), /autoscore\.html/, 'app.okkiedarts.nl krijgt de pagina\'s (nog) niet');
+});
