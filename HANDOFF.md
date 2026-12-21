@@ -35,25 +35,29 @@
   - de simulator ving twee fouten die Chromium niet zag (WebKit en `drawImage` met bronrechthoek; import in het
     zelftestscript), beide opgelost.
   - **Nog geen test met de echte camera of een echte iPhone.**
-- **TestFlight:** voorbereid, nog niet geüpload.
-  - De omgeving `testflight` laat deze branch niet toe.
-  - 1.12.0 staat in de App Store, dus de testbuild wordt 1.13.0 via het workflowveld `versie`.
-  - Toestemming gevraagd in **VRAGEN V6** (branch `release/autoscore-1.13.0` + interne upload).
+- **TestFlight (21 december 2026, V6 akkoord):** branch `release/autoscore-1.13.0` @ `2e07c98`, run 50734883170
+  (build 83): simulatortests, camera-zelftest en update 1.8.0 → 1.13.0 groen. **Upload geblokkeerd:** Apple weigert
+  een nieuw distributiecertificaat (limiet; oude CI-certificaten nooit opgeruimd). Toestemming om die in te trekken:
+  **VRAGEN V7**. Buildgegevens en instructie voor de LSC-camera: `docs/autoscore/TESTFLIGHT.md`.
+  - In een TestFlight-build staat het AutoScore-schuifje meteen bij Instellingen (uit); App Store-build ongewijzigd.
+  - Logboek en momentopname op de instelpagina gaan in de app via het deelmenu; het logboek zonder camera-adres.
+- **Ontwikkeling gestopt** (opdracht eigenaar, 21 december 2026) tot na de praktijktest met echte darts. Alleen de
+  TestFlight-upload (na V7) en de controle daarvan staan nog open.
 - **Open:** `docs/autoscore/VRAGEN.md`:
-  - V6 (toestemming TestFlight);
+  - V7 (toestemming oude CI-certificaten intrekken);
   - V5 (fysiek: camera tijdelijk ophangen aan USB-stroom);
   - V4 (stroom);
   - V1 (alleen voor de beugel).
 - **Volgende stap:**
-  1. na V6: interne TestFlight-build 1.13.0 (Actions → OKKIE iPhone-app → *Use workflow from*
-     `release/autoscore-1.13.0` → TestFlight aan, versie `1.13.0`);
+  1. na V7: interne TestFlight-build 1.13.0 opnieuw starten (Actions → OKKIE iPhone-app → *Use workflow from*
+     `release/autoscore-1.13.0` → TestFlight aan, versie `1.13.0`), daarna ASC-status (`asc=status`) controleren;
   2. na V5: positie bepalen, kalibreren en de proef van 100 pijlen, vanaf de iPhone of de laptop;
   3. de ZIP analyseren (`tools/autoscore/proef-analyse.mjs --opnieuw`) en de motor verbeteren op echte beelden;
   4. een acceptatieproef van 300–400 pijlen;
   5. het beugelontwerp na de bewezen positie.
 - **Bouwstenenbibliotheek (workbench):** beoordeeld. De camerabrug en de iOS-plugin (RTSP naar WebCodecs zonder
   dependencies) worden pas een kaart als ze met de echte camera bewezen zijn.
-- **Volgende actor:** eigenaar (V6 en V5), daarna AI (TestFlight-build, analyse van de proef).
+- **Volgende actor:** eigenaar (V7, daarna V5 en de praktijktest), daarna AI (TestFlight-upload, analyse van de proef).
 
 ## Bezoekersteller in de webapp (16 november 2026, opdracht Martijn)
 - `tools/build-app-site.mjs` zet `<script defer src="https://dashboard.denckh.nl/s.js" data-brand="okkie">` in de head
