@@ -42,10 +42,19 @@ run_on() { # $1 = naam, $2 = UDID
   xcrun simctl bootstatus "$dev" -b
   xcrun simctl install "$dev" "$APP_PATH"
   cam_stop; cam_start
-  xcrun simctl launch --console-pty --terminate-running-process "$dev" "$BUNDLE" -OKKIECameraSelftest "127.0.0.1:$PORT" -OKKIECameraSelftestSec "$SECONDS_RUN" > "$log" 2>&1 &
-  local lpid=$!
-  local t=0
-  until grep -aq 'OKKIE-CAMERA-SELFTEST-STAP.*"soort":"sessie"' "$log" || grep -aq 'OKKIE-CAMERA-SELFTEST {' "$log" || [ $t -ge 90 ]; do sleep 1; t=$((t+1)); done
+  local lpid t poging
+  # Een vers aangemaakte simulator start de app de eerste keer soms niet binnen 90 s (zelfde als de rooktest):
+  # dan één keer opnieuw starten. Staat in de log ("tweede start").
+  for poging in 1 2; do
+    xcrun simctl launch --console-pty --terminate-running-process "$dev" "$BUNDLE" -OKKIECameraSelftest "127.0.0.1:$PORT" -OKKIECameraSelftestSec "$SECONDS_RUN" > "$log" 2>&1 &
+    lpid=$!
+    t=0
+    until grep -aq 'OKKIE-CAMERA-SELFTEST-STAP.*"soort":"sessie"' "$log" || grep -aq 'OKKIE-CAMERA-SELFTEST {' "$log" || [ $t -ge 90 ]; do sleep 1; t=$((t+1)); done
+    if grep -aq 'OKKIE-CAMERA-SELFTEST' "$log" || [ $poging = 2 ]; then break; fi
+    echo "$name: app kwam niet op gang, tweede start"
+    xcrun simctl terminate "$dev" "$BUNDLE" 2>/dev/null || true; kill "$lpid" 2>/dev/null || true; sleep 2
+    cam_stop; cam_start
+  done
   grep -aq '"soort":"sessie"' "$log" || { echo "::error::$name: zelftest kwam niet op gang"; grep -a "⚡️\|OKKIE-CAMERA" "$log" | tail -40; xcrun simctl io "$dev" screenshot "$OUT/$name.png" >/dev/null || true; return 1; }
   # Geheugen (RSS, MB) en processortijd van de app en het webproces, elke 3 s.
   ( while kill -0 "$lpid" 2>/dev/null; do

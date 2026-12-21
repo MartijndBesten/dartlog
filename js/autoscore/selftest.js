@@ -32,8 +32,13 @@ export async function run({ host = '127.0.0.1', port = 8554, seconds = 80, strea
     catch { out.weigertOpenbaar = true; }
     try { await p.stop(); } catch {}
     // 2. Bereikbaarheid van de (nep-)camera via RTSP OPTIONS.
-    out.probe = await p.probe({ host, port }).catch(e => ({ ok: false, reason: String(e?.message || e) }));
-    step('probe', { probe: out.probe });
+    // Eén herhaling: de allereerste verbinding van een net opgestarte simulator kan langer dan 4 s duren. Beide pogingen
+    // staan in de uitvoer (probePogingen).
+    const tryProbe = () => p.probe({ host, port }).catch(e => ({ ok: false, reason: String(e?.message || e) }));
+    out.probe = await tryProbe();
+    out.probePogingen = [out.probe];
+    if (!out.probe?.ok) { out.probe = await tryProbe(); out.probePogingen.push(out.probe); }
+    step('probe', { probe: out.probe, pogingen: out.probePogingen.length });
 
     // 3. Echte sessie zoals in het spel: bron 'app', automatische kalibratie, herkenning, herverbinden.
     const settings = { ...defaults(), source: 'app', camera: { host, port, stream }, board: 'zelftest' };
