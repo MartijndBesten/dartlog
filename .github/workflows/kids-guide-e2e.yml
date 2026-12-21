@@ -11,6 +11,11 @@ on:
       - 'tools/build-public-site.mjs'
       - 'tests/e2e/kids-guide.spec.js'
       - '.github/workflows/kids-guide-e2e.yml'
+concurrency:
+  # Een nieuwe push stopt de vorige run op dezelfde branch; dat scheelt dubbele runners.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   kids-guide-browser:
     runs-on: ubuntu-latest

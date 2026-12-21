@@ -11,6 +11,11 @@ on:
       - 'js/**'
       - 'tests/unit/**'
       - '.github/workflows/community-check.yml'
+concurrency:
+  # Een nieuwe push stopt de vorige run op dezelfde branch; dat scheelt dubbele runners.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit:
     runs-on: ubuntu-latest
