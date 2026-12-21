@@ -201,9 +201,10 @@ jobs:
           node tools/ios/asc-signing.mjs prepare "$SIGN/csr.pem" "$SIGN"
           openssl x509 -inform DER -in "$SIGN/distribution.cer" -out "$SIGN/distribution.pem"
           P12PASS=$(openssl rand -hex 16)
-          # OpenSSL 3 maakt standaard een p12 die macOS niet kan lezen: dan -legacy. LibreSSL (macOS) kent die optie niet.
-          LEGACY=""; if openssl version | grep -q '^OpenSSL 3'; then LEGACY="-legacy"; fi
-          openssl pkcs12 -export $LEGACY -inkey "$SIGN/key.pem" -in "$SIGN/distribution.pem" -out "$SIGN/dist.p12" -passout pass:$P12PASS
+          # OpenSSL 3 en nieuwer maken standaard een p12 (AES, SHA-256-MAC) die macOS niet kan lezen ("MAC verification
+          # failed"). Daarom expliciet 3DES met SHA1-MAC: werkt in OpenSSL 3/4 zonder legacy-provider en in LibreSSL.
+          openssl version
+          openssl pkcs12 -export -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -inkey "$SIGN/key.pem" -in "$SIGN/distribution.pem" -out "$SIGN/dist.p12" -passout pass:$P12PASS
           KC="$SIGN/okkie.keychain-db"; KCPASS=$(openssl rand -hex 16)
           security create-keychain -p "$KCPASS" "$KC"
           security set-keychain-settings -lut 3600 "$KC"
