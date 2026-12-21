@@ -14,7 +14,11 @@ on:
   push:
     # Ook main (iOS-project staat daar sinds de samenvoeging). Een push bouwt alleen voor de simulator;
     # TestFlight start nooit vanzelf, alleen handmatig (workflow_dispatch met testflight=true).
-    branches: [main, 'claude/ios-**', 'feature/**', 'release/**']
+    # Alleen main. Een releasebranch start de build met workflow_dispatch (zo gaat TestFlight ook al),
+    # en een featurebranch die ook naar een releasebranch wordt gepusht bouwde anders twee keer dezelfde
+    # commit. Gemeten 14-21 december: 22 iOS-runs, waarvan het merendeel drievoudig (featurebranch, push
+    # op de releasebranch en een handmatige dispatch) — 497 macOS-minuten in zeven dagen.
+    branches: [main]
     paths:
       - 'ios/**'
       - 'js/**'

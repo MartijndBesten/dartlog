@@ -2,7 +2,8 @@ name: OKKIE community checks
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'release/**', 'feature/**', feature/okkie-public-community, infra/cloudflare-community]
+    # Alleen main: op de overige branches draaide dezelfde commit al via de pull request.
+    branches: [main]
   pull_request:
     paths:
       - 'cloud/**'

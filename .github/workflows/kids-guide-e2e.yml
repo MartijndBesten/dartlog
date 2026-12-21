@@ -1,7 +1,8 @@
 name: OKKIE kids guide browser tests
 on:
   push:
-    branches: [feature/okkie-kids-uitleg]
+    # Alleen main: op de overige branches draaide dezelfde commit al via de pull request.
+    branches: [main]
   pull_request:
     paths:
       - 'uitleg/**'
