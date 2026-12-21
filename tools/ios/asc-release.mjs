@@ -47,7 +47,8 @@ export async function status() {
   const app = await findApp();
   const id = app.id;
   const versions = await all(`/apps/${id}/appStoreVersions` + q({ limit: 20 }));
-  const builds = await asc('/builds' + q({ 'filter[app]': id, sort: '-uploadedDate', limit: 30, include: 'preReleaseVersion' }));
+  const builds = await asc('/builds' + q({ 'filter[app]': id, sort: '-uploadedDate', limit: 30, include: 'preReleaseVersion,buildBetaDetail' }));
+  const beta = Object.fromEntries((builds.included || []).filter(x => x.type === 'buildBetaDetails').map(x => [x.id, x.attributes]));
   const pre = Object.fromEntries((builds.included || []).filter(x => x.type === 'preReleaseVersions').map(x => [x.id, x.attributes.version]));
   const infos = await soft('appInfos', () => all(`/apps/${id}/appInfos`));
   const infoDetails = Array.isArray(infos) ? await Promise.all(infos.map(async i => {
@@ -65,7 +66,11 @@ export async function status() {
     builds: builds.data.map(b => ({ id: b.id, versie: pre[b.relationships?.preReleaseVersion?.data?.id] || '?', build: b.attributes.version,
       verwerking: b.attributes.processingState, doelgroep: b.attributes.buildAudienceType, verlopen: b.attributes.expired,
       verloopt: b.attributes.expirationDate, geupload: b.attributes.uploadedDate, versleuteling: b.attributes.usesNonExemptEncryption,
-      min_ios: b.attributes.minOsVersion })),
+      min_ios: b.attributes.minOsVersion,
+      // TestFlight: IN_BETA_TESTING / READY_FOR_BETA_TESTING = te installeren door interne testers.
+      testflight_intern: beta[b.relationships?.buildBetaDetail?.data?.id]?.internalBuildState ?? null })),
+    testgroepen: await soft('betaGroups', async () => (await all(`/apps/${id}/betaGroups`)).map(g => ({ naam: g.attributes.name,
+      intern: g.attributes.isInternalGroup, alle_builds: g.attributes.hasAccessToAllBuilds }))),
     appinfo: infoDetails,
     inzendingen: Array.isArray(submissions) ? submissions.map(s => ({ id: s.id, status: s.attributes.state, ingediend: s.attributes.submittedDate, platform: s.attributes.platform })) : submissions,
     niet_via_api: ['App Privacy (privacylabels)', 'EU-handelaarsstatus (DSA)', 'Overeenkomsten en belastingen', 'Prijzen/beschikbaarheid buiten de API'],

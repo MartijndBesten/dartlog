@@ -116,3 +116,22 @@ test('Darters in de app: de ouderlink wijst naar het openbare adres, niet naar c
   const url = await page.evaluate(async () => (await import('/js/native.js')).publicUrl('community/'));
   expect(url).toBe('https://app.okkiedarts.nl/community/');
 });
+
+for (const testflight of [true, false]) {
+  test(`AutoScore-schuifje: ${testflight ? 'direct zichtbaar in een TestFlight-build, maar uit' : 'verborgen in een App Store-build'}`, async ({ page }) => {
+    await page.addInitScript(tf => { window.Capacitor.Plugins.OkkieCamera = { info: async () => ({ available: true, version: 'test', testflight: tf }) }; }, testflight);
+    await page.goto('/');
+    await page.fill('#wname', 'Mila');
+    await page.click('text=Let\'s play darts');
+    await page.click('.tabbar [data-go=more]');
+    if (testflight) {
+      await expect(page.getByTestId('autoscore-toggle')).toBeVisible();
+      await expect(page.getByTestId('autoscore-toggle')).not.toBeChecked();
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('okkie.autoscore')))).toEqual({ unlocked: true });
+    } else {
+      await expect(page.getByTestId('autoscore-toggle')).toHaveCount(0);
+      expect(await page.evaluate(() => localStorage.getItem('okkie.autoscore'))).toBeNull();
+    }
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem('oche.data'))).players[0].name).toBe('Mila');
+  });
+}

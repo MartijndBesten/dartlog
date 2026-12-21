@@ -2693,6 +2693,18 @@ T.receiveViaWindow(async opened => {
 });
 window.addEventListener('appinstalled', () => I.writeState({ installedAt: now() }));
 
+// Interne TestFlight-build (proef met de camera): het schuifje AutoScore staat meteen bij Instellingen, zonder vijf
+// keer tikken. AutoScore zelf blijft uit tot de tester het aanzet. App Store-builds: de plugin meldt testflight=false.
+if (N.isNative()) {
+  window.Capacitor?.Plugins?.OkkieCamera?.info?.().then(r => {
+    const s = asSettings();
+    if (r?.testflight !== true || s.unlocked) return;
+    s.unlocked = true;
+    try { localStorage.setItem(AS_KEY, JSON.stringify(s)); } catch { /* geen opslag */ }
+    if (ui.view === 'more') render();
+  }).catch(() => {});
+}
+
 // In de iPhone-app staan alle bestanden in de app zelf: geen serviceworker nodig (en niet ondersteund).
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !N.isNative()) {
   const hadController = !!navigator.serviceWorker.controller;

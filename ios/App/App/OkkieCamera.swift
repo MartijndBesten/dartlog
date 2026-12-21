@@ -47,7 +47,10 @@ public class OkkieCameraPlugin: CAPPlugin, CAPBridgedPlugin {
     deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
 
     @objc func info(_ call: CAPPluginCall) {
-        call.resolve(["available": true, "version": OkkieLoopbackServer.version])
+        // TestFlight-builds hebben een sandbox-bon; App Store-builds niet. Alleen gebruikt om het AutoScore-schuifje
+        // tijdens de interne proef direct te tonen (AutoScore blijft uit).
+        let testflight = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        call.resolve(["available": true, "version": OkkieLoopbackServer.version, "testflight": testflight])
     }
 
     @objc func start(_ call: CAPPluginCall) {

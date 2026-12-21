@@ -199,6 +199,8 @@ test('AutoScore-camera rechtstreeks: plugin in het project, toestemmingsteksten,
   assert.match(scene, /override func capacitorDidLoad\(\) \{\n\s+bridge\?\.registerPluginInstance\(OkkieCameraPlugin\(\)\)/);
   const swift = lf(read('ios/App/App/OkkieCamera.swift'));
   assert.match(swift, /public let jsName = "OkkieCamera"/);
+  // TestFlight herkend aan de sandbox-bon (alleen om het AutoScore-schuifje te tonen; AutoScore blijft uit).
+  assert.match(swift, /appStoreReceiptURL\?\.lastPathComponent == "sandboxReceipt"/);
   // Alleen 10/8, 172.16/12 en 192.168/16; 127.0.0.1 uitsluitend in Debug (zelftest).
   const allowed = swift.match(/static func isAllowedCamera[\s\S]*?\n    \}\n/)[0];
   assert.match(allowed, /p\[0\] == 10/);
