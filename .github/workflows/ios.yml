@@ -101,6 +101,37 @@ jobs:
         run: tools/ios/select-xcode.sh
       - name: Webbestanden in de app (dist-ios) en Capacitor sync
         run: node tools/build-ios-web.mjs && npx cap sync ios
+      - name: Zijn de volledige simulatortesten nodig?
+        # Compileren duurt 98 seconden; de rooktest en de XCUITests samen ongeveer 18 minuten (gemeten 21-12-2026).
+        # Die uitgebreide reeks draait daarom alleen waar zij iets toevoegt: bij een handmatige run (releasekandidaat,
+        # TestFlight, App Store) en bij een push die de native bron onder ios/ raakt. Een wijziging in alleen de
+        # bouwgereedschappen of package.json wordt wél gecompileerd, maar niet opnieuw op het toestel getest.
+        id: reikwijdte
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Handmatige run: volledige simulatorreeks."
+            echo "volledig=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          VOOR="${{ github.event.before }}"
+          if [ -z "$VOOR" ] || [ "$VOOR" = "0000000000000000000000000000000000000000" ]; then
+            echo "Geen vergelijkbare vorige commit: volledige simulatorreeks."
+            echo "volledig=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$VOOR" 2>/dev/null || true
+          if ! git cat-file -e "$VOOR^{commit}" 2>/dev/null; then
+            echo "Vorige commit niet op te halen: volledige simulatorreeks."
+            echo "volledig=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git diff --name-only "$VOOR" "${{ github.sha }}" > gewijzigd.txt
+          cat gewijzigd.txt
+          if grep -q '^ios/' gewijzigd.txt; then
+            echo "Native bron gewijzigd: volledige simulatorreeks."
+            echo "volledig=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Geen wijziging onder ios/: alleen compileren."
+            echo "volledig=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Compileren voor de simulator
         run: |
           xcodebuild -list -project ios/App/App.xcodeproj
@@ -110,8 +141,10 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log | grep -E "error:|warning: .*OKKIE|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
       - name: Rooktest in de simulator
+        if: steps.reikwijdte.outputs.volledig == 'true'
         run: tools/ios/smoke.sh build/Build/Products/Debug-iphonesimulator/App.app smoke
       - name: UI-tests (XCUITest) in de simulator
+        if: steps.reikwijdte.outputs.volledig == 'true'
         # Testmodus alleen in Debug: schone opslag, vaste testdata, geen netwerk buiten de app (nooit de productie-API).
         # Faalt bij een gefaalde of overgeslagen test en bij minder tests dan UITEST_MIN (tools/ios/check-tests.sh).
         env:
@@ -151,6 +184,8 @@ jobs:
             uitests.log
             uitests.xcresult
             build-release.log
+          # Bij een run zonder de volledige simulatorreeks bestaan uitests.* en smoke/ niet; dat is geen fout.
+          if-no-files-found: ignore
           retention-days: 14
 
   testflight:
