@@ -323,13 +323,18 @@ function draw() {
 requestAnimationFrame(draw);
 
 // ---------- Opslaan ----------
-function download(name, blob) {
+// In de iPhone-app werkt een downloadlink niet: daar via het deelmenu (Bewaar in Bestanden).
+async function download(name, blob) {
+  const N = await import('../native.js');
+  if (N.isNative()) { await N.saveFile(name, blob, 'OKKIE. AutoScore').catch(e => msg('as-src-msg', e.message || 'Bewaren lukte niet.')); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+// Het logboek is om te delen: zonder camera-adres en zonder code (IPv4-adressen en code=… worden vervangen).
+const zonderAdres = text => text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, 'x.x.x.x').replace(/([?&]code=)[^&"\s]+/g, '$1…');
 $('as-export').addEventListener('click', () => {
   const data = { app: 'OKKIE. AutoScore', versie: 1, datum: new Date().toISOString(), bron: ui.src ? { soort: ui.src.kind, breed: ui.src.width, hoog: ui.src.height } : null, kalibratie: ui.model?.toJSON() || null, gebeurtenissen: log };
-  download(`autoscore-logboek-${Date.now()}.json`, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  download(`autoscore-logboek-${Date.now()}.json`, new Blob([zonderAdres(JSON.stringify(data, null, 2))], { type: 'application/json' }));
 });
 $('as-snap').addEventListener('click', () => canvas.toBlob(b => b && download(`autoscore-${Date.now()}.png`, b), 'image/png'));
 $('as-ask').addEventListener('change', renderTurn);

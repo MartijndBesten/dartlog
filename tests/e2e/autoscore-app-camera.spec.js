@@ -44,6 +44,12 @@ async function fakeApp(page) {
           async probe({ host }) { return priv(host) ? { ok: true, ms: 3 } : Promise.reject(new Error('Geen adres in het thuisnetwerk.')); },
           async scan() { return { subnet: '192.168.1.0/24', cameras: [{ host: '192.168.1.40', ms: 4 }] }; },
         },
+        // Bewaren via het deelmenu (js/native.js saveFile): het bestand komt in __files, het delen in __shared.
+        Filesystem: {
+          async writeFile({ path, data }) { (window.__files ||= {})[path] = data; return { uri: 'file:///CACHE/' + path }; },
+          async getUri({ path }) { return { uri: 'file:///CACHE/' + path }; },
+        },
+        Share: { async share(o) { (window.__shared ||= []).push(o); } },
       },
     };
   }, { url: brugUrl, code: CODE });
@@ -73,6 +79,16 @@ test('instelpagina: IP-camera rechtstreeks kiezen, zoeken, starten', async ({ pa
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('okkie.autoscore')));
   expect(s.source).toBe('app');
   expect(s.camera).toMatchObject({ host: '192.168.1.40', stream: 'main' });
+  if (info.project.name === 'iphone') {
+    // Logboek bewaren: in de app via het deelmenu (een downloadlink werkt daar niet), zonder camera-adres of code.
+    await page.click('#as-export');
+    await expect.poll(() => page.evaluate(() => (window.__shared || []).length)).toBe(1);
+    const log = await page.evaluate(() => { const [k] = Object.keys(window.__files); return { k, t: decodeURIComponent(escape(atob(window.__files[k]))) }; });
+    expect(log.k).toMatch(/^delen\/autoscore-logboek-\d+\.json$/);
+    expect(log.t).toContain('IP-camera x.x.x.x');
+    expect(log.t).not.toContain('192.168.1.40');
+    expect(log.t).not.toContain(CODE);
+  }
   await page.click('#as-stop');
   await expect.poll(() => page.evaluate(() => window.__plugin.stops)).toBeGreaterThan(0);
   await page.screenshot({ path: info.outputPath('instellen.png') });
